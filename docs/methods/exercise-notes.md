@@ -94,7 +94,7 @@ timetable lands and all eight sessions are rewritten together.
   ([coaching-method.md](coaching-method.md), Daniel, 2026-09-02).
 
 ### Squat
-**Status: partly actioned** - shoulder mobility now sits in the warm-ups after the 2 Sep rewrite.
+**Status: closed 2026-12-03** - back squat and deadlift left the program; see Cerys's Squat entry.
 **Cerys flagged the same problem on the same date**; see hers. Two people, one complaint, six weeks
 old, and it is what Part 2 section F is aimed at.
 - **2026-07-27.** "switched to back squats / work on shoulder mobility for back squats"
@@ -176,8 +176,9 @@ shoulder has been clear for a couple of weeks. Quiet since.
   effort than the one that caused it. One quiet session is not a pattern yet.
 
 ### Squat
-**Status: partly actioned** - goblet squat added to Lower 2 on 2026-08-19, at her request, to work
-depth. Sets cut to 3. The shoulder discomfort under the bar has not been addressed as such.
+**Status: closed 2026-12-03** - back squat and deadlift are out of the program for both of them,
+because Cerys was not enjoying them (Daniel). Lower A opens with the leg press, Lower B with the hip
+thrust at 3 sets, and the leg curl went to 3 sets to keep the hamstring sets.
 **Daniel flagged the same shoulder-mobility problem on the same date**; see his. Part 2 section F.
 - **2026-07-04.** "Try have legs shoulder width for squats"
 - **2026-07-27.** "Shoulders hurting on squats, add some shoulder mobility to improve. / Keep an eye
