@@ -17,12 +17,12 @@ follow-up - see `docs/running-import.md` for why we avoid the Strava/Garmin *dev
 - `garmin_import_run(activity_id, person)` - **import** a run into Training Tracker for `person`
   (needs the GitHub store env vars with write access). Merges by activity id, so it's safe to run
   twice - re-importing updates rather than duplicating.
-- `garmin_fill_pending(person)` - **link** Garmin runs to cardio sessions the app flagged as
-  awaiting a run (see below). This is what the scheduled `--sync` calls; use it to fill on demand.
+- `garmin_fill_pending(person)` - **link** Garmin runs and walks to cardio sessions the app flagged
+  as awaiting a run (see below). This is what the scheduled `--sync` calls; use it to fill on demand.
 - `garmin_hr_zones(person)` - refresh the configured HR zones and race predictions, and backfill
   time-in-zone / missing run entries on older links.
-- `garmin_enrich_session(session_id, activity_id, person)` - link one specific run to one specific
-  session by hand, for a session `fill_pending` can't reach.
+- `garmin_enrich_session(session_id, activity_id, person)` - link one specific run or walk to one
+  specific session by hand, for a session `fill_pending` can't reach.
 - `garmin_refresh_metrics(person)` - re-read Garmin for sessions that are **already linked**, so
   they pick up fields this server didn't extract when they were first linked. Both `--sync` and
   `garmin_enrich_session` deliberately skip anything already linked (right for linking, wrong for

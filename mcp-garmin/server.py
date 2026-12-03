@@ -119,6 +119,9 @@ def activity_type(a):
 def is_run(a):
     return "run" in activity_type(a).lower()
 
+def is_run_or_walk(a):
+    return is_run(a) or "walk" in activity_type(a).lower()
+
 # ---------------------------------------------------------------- pure logic (testable)
 def summarize_activity(a):
     """One-line summary of a Garmin activity, distances in km."""
@@ -1533,7 +1536,7 @@ def import_run(activity_id, person):
                        f"They'll see it after tapping Sync now."}
 
 def fill_pending(person, lookback=30):
-    """Link Garmin runs to cardio sessions the app flagged `garminWanted`. Reads the
+    """Link Garmin runs and walks to cardio sessions the app flagged `garminWanted`. Reads the
     store; only contacts Garmin if there's something to fill (so it's cheap to run
     often). Matches by person + date, enriches in place, writes back once."""
     data, _sha, _url, _token = _github_read_with_sha()
@@ -1546,7 +1549,7 @@ def fill_pending(person, lookback=30):
     # Match against Garmin first, outside the write: these calls are slow and must
     # not be repeated if the write has to retry. Keyed by log id so the matches can
     # be reapplied to a freshly read copy of the store.
-    runs = [a for a in fetch_recent_activities(lookback) if is_run(a)]
+    runs = [a for a in fetch_recent_activities(lookback) if is_run_or_walk(a)]
     used = {l.get("garminActivityId") for l in logs if l and l.get("garminActivityId")}
     matches = {}
     for l in pending:
@@ -1944,9 +1947,9 @@ def enrich_session(session_id, activity_id, person):
     Reuses enrich_log(), the same merge fill_pending uses - never overwrites what was
     typed, only fills gaps and adds the Garmin metrics."""
     a, splits = fetch_activity(activity_id)
-    if not is_run(a):
+    if not is_run_or_walk(a):
         return {"ok": False, "message": f"Activity {activity_id} is a "
-                f"'{activity_type(a) or 'non-run'}', not a run. Nothing linked."}
+                f"'{activity_type(a) or 'non-run'}', not a run or a walk. Nothing linked."}
     zsecs = fetch_hr_zone_times(activity_id)
     extras0 = fetch_activity_extras(activity_id)
     outcome = {}
