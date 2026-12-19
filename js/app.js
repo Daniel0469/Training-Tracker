@@ -22,7 +22,6 @@ const SETUP_HASH = takeSetupHash();
 
 const clone = o => JSON.parse(JSON.stringify(o));
 let state = load();
-if(!state.namesSet){ if(state.people[0]==="Me") state.people[0]="Daniel"; if(state.people[1]==="Partner") state.people[1]="Cerys"; state.namesSet=true; try{save();}catch(e){} }
 let activeTab = "home";
 let curSession = progOf().order[0];
 // The session each person last had open, so a switch to someone on a different program lands on theirs.
