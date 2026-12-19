@@ -4,10 +4,10 @@ The tracker's shared store moves from `data.json` in a private GitHub repo to a 
 The schema is `docs/supabase-schema.sql`. The record shapes the app, the coach server, the Garmin
 server and the Home Hub all agree on are in the second half of this page.
 
-Keys are typed by Daniel, never pasted into a chat. The project URL and the publishable key are
+Keys are typed by the owner, never pasted into a chat. The project URL and the publishable key are
 not secret. The secret key is, and it only goes into `.mcp.json` and the Home Hub add-on options.
 
-## Part 1 - Daniel's steps
+## Part 1 - The owner's steps
 
 There is no separate test project. The real project starts empty with no phones connected, so the
 first move into it is the test. If anything goes wrong before the family phones join, empty the
@@ -33,7 +33,7 @@ tables and run the move again from the family exports and the GitHub `data.json`
 7. Put the secret key and the URL in `.mcp.json` on the laptop (gitignored). Wait with this step
    until the server adapters have shipped, because the moment `TT_SUPABASE_URL` is set the servers
    stop using GitHub. Add both lines to the `env` block of `training-tracker` (the coach) and of
-   `training-garmin` and `training-garmin-cerys`:
+   each person's Garmin server (`training-garmin` and the second person's):
 
    ```json
    "TT_SUPABASE_URL": "<project url>",
@@ -47,7 +47,7 @@ tables and run the move again from the family exports and the GitHub `data.json`
    you. The hub uses them for its meals and weigh-ins, the daily keep-alive call and the nightly
    backup.
 9. Move the data over (Part 2) and run the check.
-10. On your phone and Cerys's open the app, then Admin, and enter the project URL, the publishable
+10. On each family phone open the app, then Admin, and enter the project URL, the publishable
     key and the family email and password. The first sign-in uploads that phone's own data, and the
     local copy stays until the upload reads back the same. The publishable key is safe to type on a
     phone. It does nothing without the sign-in. Use the two phones for a day or two.
@@ -101,9 +101,9 @@ live), `server_at` (set by the server, the pull cursor) and `by` (who wrote it).
 | `coach_question` | `<person>:<question id>` | person | the question | updatedAt |
 | `person` | the name | the name | `{slot, weight, goal, programId, programIdAt}` | 0 |
 | `person_data:<field>` | the person | the person | that person's value from `data[field]` | newest `updatedAt` or `updated` inside it |
-| `program` | the program id, e.g. `p-daniel-cerys` | null | the app's program object | updatedAt as ms |
+| `program` | the program id, e.g. `p-shared` | null | the app's program object | updatedAt as ms |
 | `family` | `adminPin` | null | the PIN object | updatedAt |
-| `coach_file` | `<person>/<file>`, e.g. `Daniel/profile.md` | the person | `{text}` | write time |
+| `coach_file` | `<person>/<file>`, e.g. `Person A/profile.md` | the person | `{text}` | write time |
 | `coach_log` | the entry id | entry.person | the coaching history entry | the entry id (it is a ms time) |
 
 `<field>` is one of `coaching`, `hrZones`, `machineSettings`, `progression`, `features`,
@@ -121,8 +121,8 @@ text from those arrays. `programId` and `programIdAt` are `programIds[person].id
 
 **Programs.** The app keeps `state.programs[id]` and `state.programIds[person]`, and the table
 mirrors them exactly. A `program` row's key is the program id and its body is the app's program
-object unchanged: `{id, name?, members, version, updatedAt, updatedBy, order, sessions}`. Daniel and
-Cerys share one program, `p-daniel-cerys`, and each family phone has its own. A person row's
+object unchanged: `{id, name?, members, version, updatedAt, updatedBy, order, sessions}`. The two people
+the tracker started with share one program, and each family phone has its own. A person row's
 `programId` says which program that person trains. `version` is the number to pass as
 `base_version` to `save_program`.
 

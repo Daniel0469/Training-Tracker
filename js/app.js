@@ -174,7 +174,7 @@ function save(){ clearCaches(); localStorage.setItem(KEY, JSON.stringify(state))
 // ---- Programs ----------------------------------------------------------
 // state.programs[id] = {id, name?, members:[person names], version, updatedAt, updatedBy, order,
 // sessions}, and state.programIds[person] = {id, updatedAt} says which one a person trains.
-// Daniel and Cerys share one; anyone else gets their own. progOf(person) is the only way to
+// The first two people share one; anyone else gets their own. progOf(person) is the only way to
 // reach a person's program - with no argument it is the active person's.
 // Every program edit bumps `version` and stamps `updatedAt` and pushes straight away; a sync
 // adopts the store's copy of a program only when it is newer (see mergePrograms), so an edit
@@ -1409,7 +1409,7 @@ function toggleTimer(){ const t=sessionTimers[draftKey()]; if(t&&t.running) paus
 // colour rather than stopping.
 let restInterval = null;
 // The rest an exercise asks for: its own, else 3:00 for a big lift and 1:30 for
-// anything else (Daniel, 27 Nov). Without one the bar had nothing to fill to.
+// anything else (27 Nov). Without one the bar had nothing to fill to.
 const BIG_LIFT_REST_SEC=180, OTHER_REST_SEC=90, REST_RING_INSET=5;
 const BIG_LIFT=/squat|deadlift|bench|press|row|pull-?up|chin-?up/i, NOT_BIG_LIFT=/calf|raise/i;
 function restFor(ex){
@@ -1437,7 +1437,7 @@ function updateRestUI(){
   document.getElementById("restTarget").textContent = r.target ? " / "+fmtMmSs(r.target) : "";
   const done = !!r.target && sec >= r.target;
   bar.classList.toggle("over", done);
-  // The border fills round the pill as the rest goes on, full at the target (Daniel, 16 Nov).
+  // The border fills round the pill as the rest goes on, full at the target (16 Nov).
   // Drawn a little inside the edge, so it reads against the pill on both sides.
   const w=Math.max(0, bar.offsetWidth-2*REST_RING_INSET), h=Math.max(0, bar.offsetHeight-2*REST_RING_INSET);
   bar.querySelectorAll(".rest-ring rect").forEach(rc=>{
@@ -2245,7 +2245,7 @@ function readEntryFromCard(card, ex){
   // actually been done against what was planned. Older entries carry none,
   // so the bar only counts sessions saved with them.
   if(done.length) en.done=done;
-  // Seconds from the first set ticked to the last (Daniel, 2 Nov).
+  // Seconds from the first set ticked to the last (2 Nov).
   const tk=(exTicks[draftKey()]||{})[name];
   const secs=tk ? Math.round((tk[1]-tk[0])/1000) : 0;
   if(secs>0) en.secs=secs;
@@ -7155,7 +7155,7 @@ function renderHelp(){
      +p('<b>Works</b> shows which muscles an exercise counts toward on the heatmap and in What the week trains. When the app recognises the name, the name decides and the tags are not used. Tags only count for a name it can\'t read, each tagged muscle a full set - handy for oddly-named exercises.')
      +p('<b>Share</b> on a session sends its exercise list (no personal numbers) through your phone\'s share sheet - useful if someone else you know is using their own copy of the app. They paste the code back in via <b>Import shared session</b> at the bottom of this tab to add it as a new session on their program.')
      +p('A <b>superset</b> is set with the <b>Superset with the next exercise</b> switch in an exercise\'s sheet. The two are moved next to each other and shown with a coloured bar down the side, on both this tab and the Session tab. Switching it off splits them back into standalone exercises. Moving a grouped exercise up or down moves the whole block together. Each exercise inside still logs completely separately.')
-     +p('<b>One program each.</b> Daniel and Cerys train one shared plan, so an edit by either of you applies at once. Anyone else on the device has a program of their own. The <b>program box</b> at the top of Program lists every program. Pick one that is yours and your edits apply straight away. Pick someone else\'s and nothing changes for them yet: your edits stay in a copy, and <b>Send to</b> at the foot of the page offers them to the people on that program. They see it in <b>Changes waiting</b> on Program (and as an <b>Accept</b> and <b>Decline</b> card on Home), which says, session by session, what would change. <b>Accept</b> applies it. If the program changed since you opened it, only the sessions nobody has touched since are applied and the rest are left as they were. While you edit a copy and the program changes under you, Program says so and asks whether to <b>Reload</b> it or <b>Keep mine</b>. <b>Withdraw</b> takes back a change that is still waiting. <b>Copy</b> on a session sends a copy of it to another person\'s program the same way. Edits in a copy are lost if you close the app before you tap Send.')
+     +p('<b>One program each.</b> The people the tracker started with train one shared plan, so an edit by any of them applies at once. Anyone else on the device has a program of their own. The <b>program box</b> at the top of Program lists every program. Pick one that is yours and your edits apply straight away. Pick someone else\'s and nothing changes for them yet: your edits stay in a copy, and <b>Send to</b> at the foot of the page offers them to the people on that program. They see it in <b>Changes waiting</b> on Program (and as an <b>Accept</b> and <b>Decline</b> card on Home), which says, session by session, what would change. <b>Accept</b> applies it. If the program changed since you opened it, only the sessions nobody has touched since are applied and the rest are left as they were. While you edit a copy and the program changes under you, Program says so and asks whether to <b>Reload</b> it or <b>Keep mine</b>. <b>Withdraw</b> takes back a change that is still waiting. <b>Copy</b> on a session sends a copy of it to another person\'s program the same way. Edits in a copy are lost if you close the app before you tap Send.')
      +p('Program edits only affect future logging; past history is untouched. <b>Clear program</b> (gear menu, Admin tab) empties the Program tab so you can start again from scratch - there is no built-in default plan to go back to. It <b>downloads a backup file first</b> and then asks you to type RESET, because it can\'t be undone and, if you use cloud sync, it empties the program on <b>both phones</b>. Your logged history, bodyweights and coaching notes are never touched by it.'));
 
   h+=card('8 &middot; Your data, backups &amp; sync',
@@ -7419,7 +7419,7 @@ function classifyMuscles(name){
 // When the rules recognise the name they decide everything, and the tags are not read.
 // Letting a tag win was got wrong once: nearly every exercise already carries a tag
 // written when the session was built, so the primary/secondary weighting never ran.
-// Letting a tag ADD a muscle the rules left out was the next mistake (Daniel, 23 Nov
+// Letting a tag ADD a muscle the rules left out was the next mistake (23 Nov
 // 2026): "Dead hang" is tagged lats, so a grip hold scored two full lat sets. The tags
 // now do only their stated job - rescuing an exercise whose name the rules can't read,
 // each tagged muscle a full set. Cardio counts nothing, tagged or not.
@@ -7952,7 +7952,7 @@ function renderView(){
 }
 // Work sets ticked against work sets on the form, for whoever is selected.
 // Warm-up rows count in neither. A card whose work sets are all ticked gets a
-// border in the person's colour (Daniel, 19 Oct).
+// border in the person's colour (19 Oct).
 function updateSetsBar(){
   const bar=document.getElementById("setsBar"); if(!bar) return;
   const work=tr=>!tr.classList.contains("wset");
@@ -7969,7 +7969,7 @@ function updateSetsBar(){
   updateTimeBar();
 }
 // Time so far against how long this session usually takes this person: the
-// average of their last three timed logs of it (Daniel, 2 Nov). Hidden until
+// average of their last three timed logs of it (2 Nov). Hidden until
 // there is a past one to compare with.
 const TIME_BAR_LOGS=3;
 function updateTimeBar(){
@@ -7984,7 +7984,7 @@ function updateTimeBar(){
   fill.style.width=Math.min(100, 100*spent/usual)+"%";
   fill.classList.toggle("over", spent>usual);
 }
-// The screen stays on while the Session tab is showing (Daniel, 2 Nov), where
+// The screen stays on while the Session tab is showing (2 Nov), where
 // the phone allows it. An iPhone home-screen app needs iOS 18.4 or later. The
 // phone drops the lock whenever the app is hidden, so it is asked for again on
 // the way back.

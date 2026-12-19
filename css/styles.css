@@ -446,7 +446,7 @@
   table.sets th.prev{white-space:normal;line-height:1.25}
   #exForm .superset-label{justify-content:flex-start;gap:6px;letter-spacing:.08em;font-weight:800}
   #exForm .superset-label svg.ico{width:15px;height:15px}
-  /* Session sizing pass (13 Oct, Daniel: timer, RPE, tick and set boxes were too
+  /* Session sizing pass (timer, RPE, tick and set boxes were too
      big). Denser than the 44px rule elsewhere - this is the screen you scroll
      mid-set, and the rows are still comfortably tappable at 36. */
   .sess-pick{grid-template-columns:minmax(0,1fr) auto}
@@ -514,7 +514,7 @@
   .hrz-row{padding:7px 0}
   .hrz-dot{width:12px;height:12px;border-radius:4px}
   .pill.num:not([data-sw]){background:var(--card-2);color:var(--ink-2);font-size:12px;padding:3px 10px}
-  /* A gap between set rows (Daniel, 13 Oct). Vertical spacing only, so the row
+  /* A gap between set rows. Vertical spacing only, so the row
      tint still runs edge to edge across a row. */
   #exForm table.sets{border-spacing:0 5px}
   #exForm table.sets td{padding-top:2px;padding-bottom:2px}
@@ -710,16 +710,16 @@
   .ex-grid input{width:100%;min-width:0}
   .ex-grid label[hidden],#exExtraLab[hidden],#exTargetLab[hidden]{display:none}
   /* Rest bar: the suggested time beside the count, and a colour change once it's
-     reached - it keeps counting (Daniel, 14 Oct). */
+     reached - it keeps counting. */
   .rest-bar i{font-style:normal;font-family:var(--mono);font-size:15px;font-weight:600;opacity:.7}
   .rest-bar{transition:background .3s}
   .rest-bar.over{background:var(--gold);color:var(--gold-ink)}
-  /* Its border fills round the pill as the rest counts to the target (Daniel, 16 Nov). */
+  /* Its border fills round the pill as the rest counts to the target (16 Nov). */
   .rest-ring{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
   .rest-ring rect{fill:none;stroke:currentColor;stroke-width:3}
   .rest-ring .track{opacity:.2}
   .rest-ring .fill{stroke-linecap:round;stroke-dasharray:0 100;transition:stroke-dasharray 1s linear}
-  /* A finished exercise: every work set ticked (Daniel, 19 Oct). */
+  /* A finished exercise: every work set ticked (19 Oct). */
   .card.ex.ex-done{border-color:var(--brand);box-shadow:inset 0 0 0 1px var(--brand),var(--shadow)}
   /* Sets done / sets planned: a slim strip sitting on top of the tab bar, Session tab only.
      A second row, time so far against the usual, once the session has been timed before. */

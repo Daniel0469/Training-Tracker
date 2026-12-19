@@ -18,7 +18,7 @@ Auth (do the one-time login first, then the server resumes a cached session):
   in from the cache with no prompt (tokens last ~a year).
 
 Importing a run also needs the GitHub store the app syncs to (write access):
-  * TT_GITHUB_REPO   e.g. Daniel0469/Training-Data
+  * TT_GITHUB_REPO   e.g. <owner>/Training-Data
   * TT_GITHUB_TOKEN  a fine-grained token with Contents: read AND write on that repo
   * TT_GITHUB_PATH   optional, default data.json
 or the Supabase store (when TT_SUPABASE_URL is set it wins over the GitHub store):
@@ -2154,9 +2154,9 @@ def _selftest(path):
     a, splits = fx.get("activity", fx), fx.get("splits", {})
     print("summary:", json.dumps(summarize_activity(a), indent=2))
     print("\nGarmin extra metrics:", json.dumps(activity_metrics(a), indent=2))
-    print("\nas a standalone import log:", json.dumps(activity_to_log(a, splits, "Daniel"), indent=2))
+    print("\nas a standalone import log:", json.dumps(activity_to_log(a, splits, "Person A"), indent=2))
     # demo the enrichment path: a manually-logged cardio session gains Garmin's info
-    logged = {"id": 999, "date": (_field(a, "startTimeLocal") or "")[:10], "person": "Daniel",
+    logged = {"id": 999, "date": (_field(a, "startTimeLocal") or "")[:10], "person": "Person A",
               "sessionName": "Cardio: Endurance + Core", "garminWanted": True,
               "entries": [{"name": "Run", "cols": ["Distance (km)", "Time", "Pace"], "rows": []},
                           {"name": "Plank", "cols": ["Weight (kg)", "Reps"], "rows": [["", "60"]]}]}

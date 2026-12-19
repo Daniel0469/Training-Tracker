@@ -1623,8 +1623,8 @@ def propose_suggestion(text, why="", about=""):
                 "message": "An identical suggestion is already on the list (possibly "
                            "already declined) - nothing added."}
     return {"ok": True, "id": item["id"], "status": "proposed",
-            "message": "Proposed. Daniel sees it in the app's gear menu and can approve "
-                       "or decline it; the dev chat won't see it until he approves."}
+            "message": "Proposed. The person sees it in the app's gear menu and can approve "
+                       "or decline it; the dev chat won't see it until they approve."}
 
 def resolve_suggestion(sid):
     def mutate(data):

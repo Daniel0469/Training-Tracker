@@ -93,7 +93,7 @@ def prog_of(data, person):
 
 
 def to_records(data, now=None, coach_files=None, coaching_log=None, prev=None, slot_offset=0):
-    """Rows for everything in `data`, plus the coach's text files ({"Daniel/profile.md": text}) and
+    """Rows for everything in `data`, plus the coach's text files ({"Person A/profile.md": text}) and
     coaching history (a list of entries). `prev` is a snapshot() of the table: it keeps the extra
     keys of a person row and the time an earlier delete happened. `slot_offset` moves the people's
     slots up, so a second family's people sit after the first family's."""
@@ -244,7 +244,7 @@ def from_records(rows):
 
 
 def coach_parts(rows):
-    """The coach's text files ({"Daniel/profile.md": text}) and coaching history (oldest first)."""
+    """The coach's text files ({"Person A/profile.md": text}) and coaching history (oldest first)."""
     live = [r for r in rows if _alive(r)]
     files = {r["key"]: r["body"].get("text", "") for r in live if r["kind"] == "coach_file"}
     log = [r["body"] for r in sorted(live, key=_natural) if r["kind"] == "coach_log"]

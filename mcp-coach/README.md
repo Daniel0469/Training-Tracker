@@ -1,6 +1,6 @@
 # Training Tracker - MCP coaching server
 
-Lets **Claude act as your coach**: it reads Daniel's & Cerys's workouts, PRs, bodyweight, runs
+Lets **Claude act as your coach**: it reads the two people's workouts, PRs, bodyweight, runs
 and goals straight from your data and gives feedback toward your goals. Runs locally on your
 laptop, on your **Claude subscription - no API billing**.
 
@@ -39,7 +39,7 @@ nothing written for them: `write_coaching`, `add_coach_question` and `remind_coa
 (`coach_on`, `coach_off`).
 
 Three of the writes are worth knowing the shape of before using them:
-- `write_coaching` is **per person** - Daniel and Cerys can get different notes on the same
+- `write_coaching` is **per person** - the two people can get different notes on the same
   session, and usually should. Its `targets` set the weight for one exercise's next session and
   need a why when the kg differs from what `progression(person)` says.
 - `write_machine_step(exercise, step)` writes one `Step: <exercise> = <kg>` line into a session's
@@ -55,8 +55,8 @@ Three of the writes are worth knowing the shape of before using them:
   and pass `append=True` when you're adding a line rather than rewriting the lot. The previous
   text is returned on every write, so a bad one can be put straight back.
 - `write_run` is the one place the coach owns program **structure**. Each person has their own
-  run session (`Run: Daniel`, `Run: Cerys` - the `person` field on the session, which is also
-  what hides it from the other one), and Daniel's instruction is that the coach prescribes the
+  run session (`Run: <name>` - the `person` field on the session, which is also
+  what hides it from the other one), and the standing instruction is that the coach prescribes the
   optimal run each week from the data, in whatever format the data calls for. It replaces the
   exercise list outright, so call `run_session(person)` first; the whole previous session comes
   back for a revert. `Cardio: Endurance + Core` stays as the untouchable backup.
@@ -75,7 +75,7 @@ and tell me what to change,"* and it calls these tools itself.
 
 ### 2. Point it at your data
 Use the **GitHub store** the app syncs to (recommended, always current):
-- `TT_GITHUB_REPO`  - `Daniel0469/Training-Data`
+- `TT_GITHUB_REPO`  - `<owner>/Training-Data`
 - `TT_GITHUB_TOKEN` - a fine-grained token with **Contents: read** on that repo
 - `TT_GITHUB_PATH`  - optional, default `data.json`
 
@@ -99,9 +99,9 @@ python server.py --selftest /path/to/an-export.json
   "mcpServers": {
     "training-tracker": {
       "command": "python",
-      "args": ["C:\\Users\\danie\\Documents\\TrainingTracker\\mcp-coach\\server.py"],
+      "args": ["<path to repo>\\mcp-coach\\server.py"],
       "env": {
-        "TT_GITHUB_REPO": "Daniel0469/Training-Data",
+        "TT_GITHUB_REPO": "<owner>/Training-Data",
         "TT_GITHUB_TOKEN": "github_pat_…",
         "TT_GITHUB_PATH": "data.json"
       }

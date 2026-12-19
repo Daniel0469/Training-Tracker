@@ -1,8 +1,8 @@
 {
   "activity": {
-    "activityId": 18234567890,
-    "activityName": "Morning Run",
-    "startTimeLocal": "2026-07-15 07:32:11",
+    "activityId": 1000000001,
+    "activityName": "Sample Run",
+    "startTimeLocal": "2026-01-01 08:00:00",
     "activityType": { "typeKey": "running" },
     "distance": 5027.3,
     "duration": 1563.0,
