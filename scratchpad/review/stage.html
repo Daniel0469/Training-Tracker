@@ -1,5 +1,5 @@
 <!-- Local review harness: loads the prototype state copy into localStorage, opens the app
-     in a frame, then plays one scene. ?scene=hold|cerys|countdown|dialog|summary&theme=light|dark
+     in a frame, then plays one scene. ?scene=hold|second|countdown|dialog|summary&theme=light|dark
      Never touches the shared store. -->
 <style>html,body{margin:0;height:100%}iframe{border:0;width:100%;height:100%;display:block}</style>
 <iframe id="f"></iframe>
@@ -10,7 +10,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 (async () => {
   const s = await fetch("/scratchpad/proto-timed-state.json", {cache: "no-store"}).then(r => r.json());
   s.theme = theme;
-  s.activePerson = scene === "cerys" ? 1 : 0;
+  s.activePerson = scene === "second" ? 1 : 0;
   if (scene === "countdown") s.program.sessions.upper1.exercises.slice(-1)[0].timed.countDown = true;
   localStorage.clear();
   localStorage.setItem("flLiveTracker_v1", JSON.stringify(s));
@@ -39,7 +39,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   const rows = hang().querySelectorAll("tbody tr");
   if (scene === "hold") { rows[0].querySelector("[data-sw]").click(); await wait(9000); }
   if (scene === "countdown") { rows[0].querySelector("[data-sw]").click(); await wait(53500); }
-  if (scene === "cerys" || scene === "summary") {
+  if (scene === "second" || scene === "summary") {
     rows[0].querySelector('[data-c="1"]').value = "35"; rows[0].querySelector("[data-done]").click();
     rows[1].querySelector('[data-c="0"]').value = "5"; rows[1].querySelector("[data-sw]").click();
     await wait(9000); rows[1].querySelector("[data-sw]").click();

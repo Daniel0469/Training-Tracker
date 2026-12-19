@@ -1,7 +1,7 @@
 // Dev-only: seed localStorage with a small program that covers every RPE case.
 (function () {
   var s = {
-    version: 1, people: ["Daniel"], weights: {}, goals: {}, bodyweights: [],
+    version: 1, people: ["Person A"], weights: {}, goals: {}, bodyweights: [],
     logs: [], activePerson: 0, theme: "light",
     program: {
       order: ["t"],

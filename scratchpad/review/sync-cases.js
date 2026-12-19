@@ -413,11 +413,11 @@ async function main() {
   // ---- a newer program held back by an open workout is not lost, and is never written over ----
   {
     const P = "p-held", NEW = "2026-11-02T16:06:56.407Z", OLD = "2026-11-02T12:53:39.716Z", T = 1793700000000;
-    const prog = (sets, version, updatedAt) => Object.assign(programFor(P, ["Daniel", "Cerys"], version, updatedAt), {
+    const prog = (sets, version, updatedAt) => Object.assign(programFor(P, ["Person A", "Person B"], version, updatedAt), {
       sessions: { a: { name: "Upper", day: "Monday", exercises: [{ name: "Row", sets, cols: ["Weight (kg)", "Reps"] }] }, b: { name: "Lower", day: "Tuesday", exercises: [] } } });
     const sets = body => body.sessions.a.exercises[0].sets;
-    const stale = (server, version) => makePhone(server, makeState(["Daniel", "Cerys"], { programs: { [P]: prog(2, version, OLD) },
-      programIds: { Daniel: { id: P, updatedAt: 0 }, Cerys: { id: P, updatedAt: 0 } } }), { password: "family-pass", t: T });
+    const stale = (server, version) => makePhone(server, makeState(["Person A", "Person B"], { programs: { [P]: prog(2, version, OLD) },
+      programIds: { "Person A": { id: P, updatedAt: 0 }, "Person B": { id: P, updatedAt: 0 } } }), { password: "family-pass", t: T });
     const newer = (server, version) => server.put("program", P, { body: Object.assign(prog(3, version, NEW), { __replace: true }), updated_at: Date.parse(NEW) });
     const stored = server => server.records.get("program|" + P).body;
     const form = { entries: [{ rows: [["40", "8"]], done: [false], warm: [false], rpe: null }], difficulty: null, feedback: "" };
@@ -427,12 +427,12 @@ async function main() {
     for (const edited of [false, true]) {
       const server = new FakeServer(); newer(server, 12);
       const phone = stale(server, 9);
-      phone.formDrafts["Cerys|a"] = form;
+      phone.formDrafts["Person B|a"] = form;
       await connect(phone);
       const tag = " (first sign-in, draft open" + (edited ? ", member edit" : "") + ")";
       check("the held program is not adopted while the draft is open" + tag, sets(phone.state.programs[P]) === 2 && sets(stored(server)) === 3);
       check("its server version is not recorded as seen" + tag, phone.sb.pv[P] === undefined && !!phone.sb.held[P], [phone.sb.pv[P], phone.sb.held]);
-      delete phone.formDrafts["Cerys|a"];
+      delete phone.formDrafts["Person B|a"];
       if (edited) {
         edit(phone); await phone.ev("sbSyncNow(true)"); await phone.settle();
         check("an edit before adoption is a conflict and the server keeps the newer program" + tag, sets(stored(server)) === 3 && stored(server).version === 12 && clash(phone), stored(server));
@@ -447,12 +447,12 @@ async function main() {
     for (const edited of [false, true]) {
       const server = new FakeServer(), phone = stale(server, 9);
       await connect(phone);
-      phone.formDrafts["Cerys|a"] = form;
+      phone.formDrafts["Person B|a"] = form;
       newer(server, phone.sb.pv[P] + 1);
       await phone.advance(300); await phone.advance(30000);
       const tag = " (connected phone, draft open" + (edited ? ", member edit" : "") + ")";
       check("a row that arrives under an open draft is held and its version not recorded" + tag, sets(phone.state.programs[P]) === 2 && phone.sb.pv[P] === 9 && !!phone.sb.held[P], [phone.sb.pv[P], phone.sb.held]);
-      delete phone.formDrafts["Cerys|a"];
+      delete phone.formDrafts["Person B|a"];
       if (edited) {
         edit(phone); await phone.ev("sbSyncNow(true)"); await phone.settle();
         check("an edit before adoption is a conflict and the server keeps the newer program" + tag, sets(stored(server)) === 3 && clash(phone), stored(server));
@@ -482,16 +482,16 @@ async function main() {
     {
       const server = new FakeServer(), phone = stale(server, 9);
       await connect(phone);
-      const draftRow = (extra) => Object.assign({ person: "Daniel", session_key: "a", body: { draft: form, extras: [], timer: null }, updated_at: T + 1000, deleted_at: null, device: "d-other", server_at: "2026-11-03T12:30:00.5+00:00" }, extra);
-      server.drafts.set("Daniel|a", draftRow());
+      const draftRow = (extra) => Object.assign({ person: "Person A", session_key: "a", body: { draft: form, extras: [], timer: null }, updated_at: T + 1000, deleted_at: null, device: "d-other", server_at: "2026-11-03T12:30:00.5+00:00" }, extra);
+      server.drafts.set("Person A|a", draftRow());
       await phone.advance(30000);
       newer(server, 10);
       await phone.advance(30000);
-      check("a draft relayed from the other phone holds the program back (relayed draft)", !!phone.formDrafts["Daniel|a"] && sets(phone.state.programs[P]) === 2 && !!phone.sb.held[P], phone.sb.held);
-      server.drafts.set("Daniel|a", draftRow({ updated_at: T + 2000, deleted_at: T + 2000, server_at: "2026-11-03T12:31:00.5+00:00" }));
+      check("a draft relayed from the other phone holds the program back (relayed draft)", !!phone.formDrafts["Person A|a"] && sets(phone.state.programs[P]) === 2 && !!phone.sb.held[P], phone.sb.held);
+      server.drafts.set("Person A|a", draftRow({ updated_at: T + 2000, deleted_at: T + 2000, server_at: "2026-11-03T12:31:00.5+00:00" }));
       await phone.advance(30000);
       await phone.advance(30000);
-      check("it is adopted after that draft is deleted (relayed draft)", !phone.formDrafts["Daniel|a"] && sets(phone.state.programs[P]) === 3 && phone.sb.pv[P] === 10 && !phone.sb.held[P], [!!phone.formDrafts["Daniel|a"], phone.sb.pv[P], phone.sb.held]);
+      check("it is adopted after that draft is deleted (relayed draft)", !phone.formDrafts["Person A|a"] && sets(phone.state.programs[P]) === 3 && phone.sb.pv[P] === 10 && !phone.sb.held[P], [!!phone.formDrafts["Person A|a"], phone.sb.pv[P], phone.sb.held]);
     }
   }
 

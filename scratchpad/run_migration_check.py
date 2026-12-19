@@ -14,7 +14,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import migrate_to_supabase as migrate, verify_migration as verify
 from fake_postgrest import FakePostgrest
-from test_records import latest_store
+from test_records import load_store
 
 URL, SECRET = "https://fake.test", "sb-secret-for-tests"
 results = []
@@ -45,7 +45,7 @@ def run(script, fake, argv):
 
 
 def family_copy(store, shift):
-    text = json.dumps(store).replace("Daniel", "Alex").replace("Cerys", "Sam")
+    text = json.dumps(store).replace("Person A", "Person C").replace("Person B", "Person D")
     data = json.loads(text)
     if shift:
         for key in ("logs", "suggestions", "programChanges"):
@@ -63,8 +63,7 @@ def write(path, value):
 
 
 def main():
-    with open(latest_store(), encoding="utf-8") as f:
-        store = json.load(f)
+    store = load_store()
     tmp = tempfile.mkdtemp(prefix="tt_migration_")
     files = {name: os.path.join(tmp, name) for name in ("data.json", "log.json", "fam1.json", "fam2.json")}
     write(files["data.json"], store)
@@ -90,8 +89,8 @@ def main():
     check("every kind is there", {"log", "bodyweight", "meal", "program", "person", "suggestion", "program_change",
                                   "coach_file", "coach_log", "person_data:coaching"} <= kinds)
     check("a second family has its own program", {k for k in fake.rows if k[0] == "program"} ==
-          {("program", "p-daniel-cerys"), ("program", "p-alex-sam")})
-    check("coach files keep their line endings", fake.rows[("coach_file", "Daniel/profile.md")]["body"]["text"] == "# Profile\r\nline\r\n")
+          {("program", "p-person-a-person-b"), ("program", "p-person-c-person-d")})
+    check("coach files keep their line endings", fake.rows[("coach_file", "Person A/profile.md")]["body"]["text"] == "# Profile\r\nline\r\n")
 
     code, text = run(verify, fake, args + ["--family", files["fam1.json"]])
     check("verification passes", code == 0 and "migration verified" in text, text.strip().splitlines()[-1])

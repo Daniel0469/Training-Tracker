@@ -12,9 +12,9 @@ sys.path.insert(0, os.path.join(HERE, "..", "mcp-coach"))
 import server  # noqa: E402
 
 EX = [{"name": "Easy run", "target": "30:00", "sets": 1, "cols": ["Distance (km)", "Time (mm:ss)", "Pace"]}]
-DATA = {"people": ["Daniel", "Cerys"], "program": {"order": ["old", "run"], "sessions": {
+DATA = {"people": ["Person A", "Person B"], "program": {"order": ["old", "run"], "sessions": {
     "old": {"name": "Upper A", "day": "Tuesday", "exercises": []},
-    "run": {"name": "Run: Daniel", "day": "Tuesday", "days": ["Tuesday", "Friday"], "person": "Daniel",
+    "run": {"name": "Run: Person A", "day": "Tuesday", "days": ["Tuesday", "Friday"], "person": "Person A",
             "autoPick": {"Tuesday": True, "Friday": True}, "exercises": EX}}}}
 FAILS = []
 server._github_update = lambda mutate, message, attempts=3: mutate(DATA)
@@ -39,9 +39,9 @@ try:
 except ValueError:
     check("parse a word that is no weekday", "ValueError", "ValueError")
 
-check("which= a second day finds the session", server._find_run_session(DATA, "Daniel", "friday")[0], "run")
-check("get_run reports the days", server.get_run(DATA, "Daniel")["days"], ["Tuesday", "Friday"])
-check("get_program_session finds a session by a day it is on", server.get_program_session(DATA, "friday")["session"], "Run: Daniel")
+check("which= a second day finds the session", server._find_run_session(DATA, "Person A", "friday")[0], "run")
+check("get_run reports the days", server.get_run(DATA, "Person A")["days"], ["Tuesday", "Friday"])
+check("get_program_session finds a session by a day it is on", server.get_program_session(DATA, "friday")["session"], "Run: Person A")
 
 r = server.add_session("Mobility", "Wednesday, Sunday", [])
 s = DATA["program"]["sessions"][r["key"]]
@@ -51,7 +51,7 @@ s = DATA["program"]["sessions"][r["key"]]
 check("add_session Optional has no days", (s["days"], s["day"]), ([], "Optional"))
 check("add_session refuses a bad day", "not a weekday" in str(server.add_session("Bad", "Someday", []).get("error", "")), True)
 
-res = server.set_run("Daniel", day="Thursday")
+res = server.set_run("Person A", day="Thursday")
 s = DATA["program"]["sessions"]["run"]
 check("set_run moves the days", (s["days"], s["day"], res.get("ok")), (["Thursday"], "Thursday", True))
 check("set_run drops an auto-pick on a day it no longer has", s.get("autoPick"), None)

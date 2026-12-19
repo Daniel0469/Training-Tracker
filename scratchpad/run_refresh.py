@@ -6,7 +6,7 @@ startup. Same function the tool exposes - no separate write path.
 Backs the store up next to this script first, and prints a before/after diff of
 everything it changed, so nothing lands unseen.
 
-    python scratchpad/run_refresh.py training-garmin Daniel
+    python scratchpad/run_refresh.py training-garmin <person>
 """
 import sys, os, json, copy, datetime, importlib.util
 

@@ -14,6 +14,7 @@ import server  # noqa: E402
 
 DATA = json.load(io.open(os.path.join(HERE, "proto-run-state.json"), encoding="utf-8"))
 FAILS = []
+A, B = DATA["people"][:2]
 
 
 def fake_update(mutate, message, attempts=3):
@@ -32,27 +33,27 @@ def check(label, got, want):
         FAILS.append(label)
 
 
-print("read: run_session(Daniel)")
-cur = server.get_run(DATA, "Daniel")
-check("finds Daniel's session", cur["session"], "Run: Daniel")
+print("read: run_session(A)")
+cur = server.get_run(DATA, A)
+check("finds the first person's session", cur["session"], "Run: " + A)
 check("and its exercises", [e["name"] for e in cur["exercises"]],
       ["Run reps", "Easy jog", "Plank pull through", "Russian twists"])
-check("Cerys has her own", server.get_run(DATA, "Cerys")["session"], "Run: Cerys")
+check("the second person has their own", server.get_run(DATA, B)["session"], "Run: " + B)
 
 print("\nrefusals")
 check("unknown person", server.set_run("Nobody", [{"name": "x", "target": "y", "sets": 1,
       "cols": ["a", "b"]}])["ok"], False)
-r = server.set_run("Daniel", [])
+r = server.set_run(A, [])
 check("empty exercise list", (r["ok"], "non-empty" in r["error"]), (False, True))
-r = server.set_run("Daniel", [{"name": "", "target": "t", "sets": 1, "cols": ["a", "b"]}])
+r = server.set_run(A, [{"name": "", "target": "t", "sets": 1, "cols": ["a", "b"]}])
 check("nameless exercise", (r["ok"], "no name" in r["error"]), (False, True))
-r = server.set_run("Daniel", [{"name": "Run reps", "target": "t", "sets": 1, "cols": ["only one"]}])
+r = server.set_run(A, [{"name": "Run reps", "target": "t", "sets": 1, "cols": ["only one"]}])
 check("bad columns", (r["ok"], "column names" in r["error"]), (False, True))
-r = server.set_run("Daniel", [{"name": "Run reps", "target": "t", "sets": 99, "cols": ["a", "b"]}])
+r = server.set_run(A, [{"name": "Run reps", "target": "t", "sets": 99, "cols": ["a", "b"]}])
 check("silly set count", (r["ok"], "1-30" in r["error"]), (False, True))
-check("no-op write", server.set_run("Daniel", cur["exercises"])["ok"], False)
+check("no-op write", server.set_run(A, cur["exercises"])["ok"], False)
 check("nothing was written by any refusal",
-      [e["name"] for e in server.get_run(DATA, "Daniel")["exercises"]],
+      [e["name"] for e in server.get_run(DATA, A)["exercises"]],
       ["Run reps", "Easy jog", "Plank pull through", "Russian twists"])
 
 print("\na real re-prescription: hill repeats, a format neither session has used")
@@ -67,36 +68,36 @@ new = [
     {"name": "Russian twists", "target": "3x10-15", "sets": 3,
      "cols": ["Weight (kg)", "Reps"], "groupId": "grp-run-core"},
 ]
-res = server.set_run("Daniel", new, why="You held 4x800 at 11.0 with no fade, so the flat "
+res = server.set_run(A, new, why="You held 4x800 at 11.0 with no fade, so the flat "
                      "rep is done telling us things. Same speed, add the hill.")
 check("write accepted", res["ok"], True)
 check("changed the exercises", res["changed"], ["exercises"])
-check("new target is live", server.get_run(DATA, "Daniel")["exercises"][0]["target"],
+check("new target is live", server.get_run(DATA, A)["exercises"][0]["target"],
       "6 x 400m @ 11.5 km/h, 4% incline, 90s walk")
 check("previous came back for a revert", res["previous"]["exercises"][0]["target"],
       "4 x 800m @ 11.0 km/h, 90s walk")
 check("why became the session's coach note",
-      DATA["coaching"]["Daniel"]["bySession"]["Run: Daniel"][:20], "You held 4x800 at 11")
+      DATA["coaching"][A]["bySession"]["Run: " + A][:20], "You held 4x800 at 11")
 check("and went into the coaching history",
-      DATA["coachingLog"][-1]["bySession"]["Run: Daniel"][:9], "You held ")
+      DATA["coachingLog"][-1]["bySession"]["Run: " + A][:9], "You held ")
 check("program stamped so the phones adopt it", DATA["program"]["updatedAt"][-1], "Z")
-check("Cerys untouched", server.get_run(DATA, "Cerys")["exercises"][0]["target"],
+check("the second person untouched", server.get_run(DATA, B)["exercises"][0]["target"],
       "6 x 400m @ 11.0 km/h, 90s walk")
 
 print("\nreverting with what came back")
-back = server.set_run("Daniel", res["previous"]["exercises"], why="Reverted.")
+back = server.set_run(A, res["previous"]["exercises"], why="Reverted.")
 check("revert accepted", back["ok"], True)
-check("target is back", server.get_run(DATA, "Daniel")["exercises"][0]["target"],
+check("target is back", server.get_run(DATA, A)["exercises"][0]["target"],
       "4 x 800m @ 11.0 km/h, 90s walk")
 
 print("\nnotes and rename still work")
-r = server.set_run("Cerys", warmup="10 min, active.\n\n- Easy cardio - 5 min")
+r = server.set_run(B, warmup="10 min, active.\n\n- Easy cardio - 5 min")
 check("warm-up note written", r["changed"], ["warmupNote"])
-r = server.set_run("Daniel", name="Cardio: Endurance + Core")
+r = server.set_run(A, name="Cardio: Endurance + Core")
 check("a rename onto the backup session's name is refused",
       (r["ok"], "must be unique" in r["error"]), (False, True))
 check("a genuine rename still works",
-      server.set_run("Daniel", name="Run: Daniel (hyrox)")["changed"], ["name"])
+      server.set_run(A, name="Run: " + A + " (renamed)")["changed"], ["name"])
 
 print("\n" + ("FAILED: " + ", ".join(FAILS) if FAILS else "all checks passed"))
 sys.exit(1 if FAILS else 0)

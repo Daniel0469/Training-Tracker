@@ -2,8 +2,8 @@
 
 Newest data-backup-*.json in, scratchpad/proto-coachq-state.json out. Adds made-up questions:
 
-  Daniel  two open (one blocking, one optional) and one already answered
-  Cerys   one open safety question and one closed (not shown)
+  Person A  two open (one blocking, one optional) and one already answered
+  Person B  one open safety question and one closed (not shown)
 
 The shared store is never opened.
 

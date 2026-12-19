@@ -40,7 +40,7 @@ const ex = name => ({ name, warmup: "", target: "3x8", sets: 3, cols: ["Weight (
 const sess = (name, extra) => Object.assign({ name, exercises: [ex("A")] }, extra || {});
 function store(sessions, logs, env) {
   const order = Object.keys(sessions);
-  const state = { people: ["Daniel", "Cerys"], activePerson: 0, logs: logs || [], programs: { p: { id: "p", members: ["Daniel", "Cerys"], order, sessions } }, programIds: {} };
+  const state = { people: ["Person A", "Person B"], activePerson: 0, logs: logs || [], programs: { p: { id: "p", members: ["Person A", "Person B"], order, sessions } }, programIds: {} };
   return { state, api: makeApi(state, env) };
 }
 // 2026-11-09 is a Monday, 2026-11-10 a Tuesday, 2026-11-11 a Wednesday, 2026-11-15 a Sunday.
@@ -110,7 +110,7 @@ t("sessionForDate: the auto-pick for that weekday wins over program order", () =
   eq(api.sessionForDate("2026-11-13"), "a");
 });
 t("sessionForDate: auto-pick is per weekday, and an unmarked day falls back to the old rules", () => {
-  const logs = [{ person: "Daniel", date: "2026-11-03", sessionName: "A" }, { person: "Daniel", date: "2026-11-04", sessionName: "B" }];
+  const logs = [{ person: "Person A", date: "2026-11-03", sessionName: "A" }, { person: "Person A", date: "2026-11-04", sessionName: "B" }];
   const { api } = store({
     a: sess("A", { day: "Tuesday", days: ["Tuesday", "Friday"], autoPick: { Friday: true } }),
     b: sess("B", { day: "Tuesday", days: ["Tuesday", "Friday"] })
@@ -119,7 +119,7 @@ t("sessionForDate: auto-pick is per weekday, and an unmarked day falls back to t
   eq(api.sessionForDate(TUE), "a");
 });
 t("sessionForDate: lift before cardio still applies with no auto-pick", () => {
-  const logs = [{ person: "Daniel", date: TUE, sessionKey: "lift", sessionName: "Lift" }];
+  const logs = [{ person: "Person A", date: TUE, sessionKey: "lift", sessionName: "Lift" }];
   const { api } = store({ lift: sess("Lift", { day: "Tuesday", days: ["Tuesday"] }), run: sess("Run", { day: "Tuesday", days: ["Tuesday"], cardio: true }) }, logs);
   eq(api.sessionForDate(TUE), "run");
 });
@@ -128,7 +128,7 @@ t("sessionForDate: the coach swap beats an auto-pick", () => {
   eq(api.sessionForDate(TUE), "m");
 });
 t("sessionForDate: a session for one person is not offered to the other", () => {
-  const { api } = store({ d: sess("D", { day: "Tuesday", days: ["Tuesday"], person: "Cerys" }), u: sess("U", { day: "Tuesday", days: ["Tuesday"] }) });
+  const { api } = store({ d: sess("D", { day: "Tuesday", days: ["Tuesday"], person: "Person B" }), u: sess("U", { day: "Tuesday", days: ["Tuesday"] }) });
   eq(api.sessionForDate(TUE), "u");
 });
 

@@ -2,9 +2,9 @@
 
 Newest data-backup-*.json in, scratchpad/proto-program-tab-state.json out. The state has three people:
 
-  Daniel, Cerys  one shared program with sessions on several days, two auto-picks, three coach
+  Person A, Person B  one shared program with sessions on several days, two auto-picks, three coach
                  changes waiting and one edit from Mum waiting
-  Mum            her own small program, which Daniel can open and stage edits in
+  Mum            her own small program, which Person A can open and stage edits in
 
 The shared store is never opened.
 
@@ -32,19 +32,20 @@ def set_days(s, days, auto=None):
         s["autoPick"] = {d: True for d in auto}
 
 
+A, B = data["people"][:2]
 shared = data.pop("program")
 shared["order"] = [k for k in shared["order"] if k in shared["sessions"]]
-shared.update({"id": "p-daniel-cerys", "members": ["Daniel", "Cerys"], "version": 5,
-               "updatedAt": "2026-11-09T08:00:00.000Z", "updatedBy": "Daniel"})
+shared.update({"id": "p-shared", "members": [A, B], "version": 5,
+               "updatedAt": "2026-11-09T08:00:00.000Z", "updatedBy": A})
 S = shared["sessions"]
 set_days(S["upper1"], ["Tuesday"], ["Tuesday"])
 set_days(S["upper2"], ["Friday"], ["Friday"])
 set_days(S["lower2"], ["Monday"])
 set_days(S["lower1"], ["Thursday"])
-set_days(S["runDaniel"], ["Tuesday", "Saturday"])
-set_days(S["runCerys"], ["Tuesday", "Saturday"])
-set_days(S["mobilityDaniel"], ["Wednesday", "Sunday"], ["Wednesday"])
-set_days(S["mobilityCerys"], ["Wednesday", "Sunday"], ["Wednesday"])
+set_days(S["run" + A], ["Tuesday", "Saturday"])
+set_days(S["run" + B], ["Tuesday", "Saturday"])
+set_days(S["mobility" + A], ["Wednesday", "Sunday"], ["Wednesday"])
+set_days(S["mobility" + B], ["Wednesday", "Sunday"], ["Wednesday"])
 set_days(S["mobility-assessment"], [])
 S["upper1"]["exercises"][3]["step"] = 2.5
 S["upper1"]["exercises"][5]["groupId"] = "grp-demo"
@@ -76,9 +77,9 @@ edits = [{"id": "pe-demo-1", "kind": "person", "programId": shared["id"], "from"
           "createdAt": "2026-11-09T07:30:00.000Z", "status": "pending"}]
 
 data["programs"] = {shared["id"]: shared, mum["id"]: mum}
-data["programIds"] = {"Daniel": {"id": shared["id"], "updatedAt": 0}, "Cerys": {"id": shared["id"], "updatedAt": 0},
+data["programIds"] = {A: {"id": shared["id"], "updatedAt": 0}, B: {"id": shared["id"], "updatedAt": 0},
                       "Mum": {"id": mum["id"], "updatedAt": 0}}
-data["people"] = ["Daniel", "Cerys", "Mum"]
+data["people"] = [A, B, "Mum"]
 data["colors"] = ["navy", "purple", "teal"]
 data["weights"] = data.get("weights", ["", ""]) + ["62"]
 data["goals"] = data.get("goals", ["", ""]) + ["Stay strong and keep walking"]

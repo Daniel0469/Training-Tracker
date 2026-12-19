@@ -20,7 +20,7 @@ src = backups[-1]
 data = json.load(io.open(src, encoding="utf-8"))
 print("source:", os.path.basename(src))
 
-changed = run_sessions.apply_to_program(data["program"])
+changed = run_sessions.apply_to_program(data["program"], data["people"])
 data["activePerson"] = 0
 data["theme"] = data.get("theme") or "light"
 

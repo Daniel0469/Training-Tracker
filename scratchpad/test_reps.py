@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Dry run of the new extraction against real activities. Reads Garmin, writes nothing.
 
-    python scratchpad/test_reps.py training-garmin 23781117926 23817366769
+    python scratchpad/test_reps.py training-garmin <activity-id> <activity-id>
 """
 import sys, os, json, importlib.util
 

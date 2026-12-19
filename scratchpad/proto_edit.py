@@ -4,7 +4,7 @@ Newest data-backup-*.json in, scratchpad/proto-edit-state.json out, plus scratch
 the sessions each scene of scratchpad/review/edit-stage.html works on. The shared store is never opened,
 and the logs are the store copy's own, none added:
 
-  raise     the person's first Bench press (20 kg) goes up, so the later sessions that were records stop being one
+  raise     the person's first Bench press goes up, so the later sessions that were records stop being one
   lower     one Bench press goes down, so the session after it becomes a record
   addremove a Bench press with a done list: remove a set, mark a warm-up, add a set
   run       a run whose rows the watch sync wrote (rows_from "reps ..."): a time is edited and the pace follows
@@ -30,20 +30,20 @@ def find(person, date, key, name):
     sys.exit("not in the store copy: %s %s %s %s" % (person, date, key, name))
 
 
-# Daniel: 20 kg on 23 Jul, records at 50 (12 Aug) and 70 (21 Sep), a 50 kg tie on 19 Aug.
-# Cerys: 20 kg on 23 Jul, records at 25 (12 Aug), 30 (21 Sep) and 40 (26 Oct), a 30 kg tie on 28 Sep.
+# The dates are sessions in the store copy: the first Bench press, two later records and a session that ties one.
+A, B = data["people"][:2]
 scenes = {
-    "Daniel": {
-        "raise": {"id": find("Daniel", "2026-07-23", "upper1", "Bench press")["id"], "to": "75"},
-        "lower": {"id": find("Daniel", "2026-08-12", "upper1", "Bench press")["id"], "to": "45"},
-        "addremove": {"id": find("Daniel", "2026-10-19", "upper1", "Bench press")["id"]},
-        "run": {"id": find("Daniel", "2026-08-13", "cardioEndurance", "Easy run (Zone 2)")["id"]},
+    A: {
+        "raise": {"id": find(A, "2026-07-23", "upper1", "Bench press")["id"], "to": "75"},
+        "lower": {"id": find(A, "2026-08-12", "upper1", "Bench press")["id"], "to": "45"},
+        "addremove": {"id": find(A, "2026-10-19", "upper1", "Bench press")["id"]},
+        "run": {"id": find(A, "2026-08-13", "cardioEndurance", "Easy run (Zone 2)")["id"]},
     },
-    "Cerys": {
-        "raise": {"id": find("Cerys", "2026-07-23", "upper1", "Bench press")["id"], "to": "32"},
-        "lower": {"id": find("Cerys", "2026-09-21", "upper1", "Bench press")["id"], "to": "28"},
-        "addremove": {"id": find("Cerys", "2026-10-26", "upper1", "Bench press")["id"]},
-        "run": {"id": find("Cerys", "2026-08-13", "cardioEndurance", "Easy run (Zone 2)")["id"]},
+    B: {
+        "raise": {"id": find(B, "2026-07-23", "upper1", "Bench press")["id"], "to": "32"},
+        "lower": {"id": find(B, "2026-09-21", "upper1", "Bench press")["id"], "to": "28"},
+        "addremove": {"id": find(B, "2026-10-26", "upper1", "Bench press")["id"]},
+        "run": {"id": find(B, "2026-08-13", "cardioEndurance", "Easy run (Zone 2)")["id"]},
     },
 }
 data["activePerson"] = 0

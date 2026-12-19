@@ -47,7 +47,7 @@ const oldProgram = () => ({
   sessions: { a: sess("Upper A", "Tuesday", [ex("Bench press", 3), ex("Row", 3)]), b: sess("Lower", "Thursday", [ex("Squat", 3)]) }
 });
 const baseState = () => ({
-  people: ["Daniel", "Cerys", ""], activePerson: 0, programs: {}, programIds: {}, programChanges: [],
+  people: ["Person A", "Person B", ""], activePerson: 0, programs: {}, programIds: {}, programChanges: [],
   program: oldProgram()
 });
 
@@ -63,11 +63,11 @@ const json = JSON.stringify;
   const api = makeApi(s);
   api.migratePrograms(s);
   const ids = Object.keys(s.programs);
-  check("migration wraps the program once", ids.length === 1 && ids[0] === "p-daniel-cerys", ids);
+  check("migration wraps the program once", ids.length === 1 && ids[0] === "p-person-a-person-b", ids);
   const p = s.programs[ids[0]];
-  check("members are the named people", json(p.members) === json(["Daniel", "Cerys"]), p.members);
+  check("members are the named people", json(p.members) === json(["Person A", "Person B"]), p.members);
   check("sessions and stamp carried over", p.order.length === 2 && p.updatedAt === "2026-11-01T10:00:00.000Z" && p.version === 1, p);
-  check("each person gets the programId", s.programIds.Daniel.id === p.id && s.programIds.Cerys.id === p.id, s.programIds);
+  check("each person gets the programId", s.programIds["Person A"].id === p.id && s.programIds["Person B"].id === p.id, s.programIds);
   check("old key removed", !("program" in s));
   const before = json(s);
   api.migratePrograms(s);
@@ -84,11 +84,11 @@ const json = JSON.stringify;
   api.migratePrograms(s);
   s.people[2] = "Mum";
   const mum = api.progOf("Mum");
-  check("a new person gets her own program", mum.id !== "p-daniel-cerys" && json(mum.members) === json(["Mum"]), mum);
+  check("a new person gets her own program", mum.id !== "p-person-a-person-b" && json(mum.members) === json(["Mum"]), mum);
   check("her programId is stored", s.programIds.Mum.id === mum.id);
   mum.sessions.x = sess("Walk", "Friday", []); mum.order.push("x");
-  check("Daniel and Cerys share one program", api.progOf("Daniel") === api.progOf("Cerys"));
-  check("Mum's sessions are not Daniel's", !api.progOf("Daniel").sessions.x && !!api.progOf("Mum").sessions.x);
+  check("Person A and Person B share one program", api.progOf("Person A") === api.progOf("Person B"));
+  check("Mum's sessions are not Person A's", !api.progOf("Person A").sessions.x && !!api.progOf("Mum").sessions.x);
   s.activePerson = 2;
   check("no argument reads the active person's", api.progOf() === mum);
   check("a name with no account reads nothing", api.progOf("Stranger") === api.NO_PROGRAM && Object.keys(s.programs).length === 2);
@@ -106,8 +106,8 @@ const json = JSON.stringify;
   const s = baseState();
   const api = makeApi(s);
   api.migratePrograms(s);
-  const mine = s.programs["p-daniel-cerys"];
-  const old = { people: ["Daniel", "Cerys"], program: oldProgram() };
+  const mine = s.programs["p-person-a-person-b"];
+  const old = { people: ["Person A", "Person B"], program: oldProgram() };
   let tally = { added: 0, updated: 0 };
   api.mergePrograms(old, false, true, tally);
   check("the same old export changes nothing", tally.updated === 0 && mine.sessions.a.exercises.length === 2, tally);
@@ -116,35 +116,35 @@ const json = JSON.stringify;
   old.program.sessions.a.exercises.push(ex("Fly", 2));
   tally = { added: 0, updated: 0 };
   api.mergePrograms(old, false, true, tally);
-  const wrapped = s.programs["p-daniel-cerys"];
+  const wrapped = s.programs["p-person-a-person-b"];
   check("a newer old-shape program wins, wrapped", tally.updated === 1 && wrapped.sessions.a.exercises.length === 3 && Array.isArray(wrapped.members), tally);
 
   old.program.updatedAt = "2026-10-01T00:00:00.000Z";
   old.program.sessions.a.exercises.pop();
   tally = { added: 0, updated: 0 };
   api.mergePrograms(old, false, true, tally);
-  check("an older one never replaces it", tally.updated === 0 && s.programs["p-daniel-cerys"].sessions.a.exercises.length === 3);
+  check("an older one never replaces it", tally.updated === 0 && s.programs["p-person-a-person-b"].sessions.a.exercises.length === 3);
 
-  const noSync = { people: ["Daniel", "Cerys"], program: oldProgram() };
+  const noSync = { people: ["Person A", "Person B"], program: oldProgram() };
   noSync.program.updatedAt = "2027-01-01T00:00:00.000Z";
   tally = { added: 0, updated: 0 };
   api.mergePrograms(noSync, false, false, tally);
-  check("a manual import does not adopt unless asked", tally.updated === 0 && s.programs["p-daniel-cerys"].updatedAt !== "2027-01-01T00:00:00.000Z");
+  check("a manual import does not adopt unless asked", tally.updated === 0 && s.programs["p-person-a-person-b"].updatedAt !== "2027-01-01T00:00:00.000Z");
   api.mergePrograms(noSync, true, false, tally);
-  check("adopt replaces it", s.programs["p-daniel-cerys"].updatedAt === "2027-01-01T00:00:00.000Z");
+  check("adopt replaces it", s.programs["p-person-a-person-b"].updatedAt === "2027-01-01T00:00:00.000Z");
 }
 {
   const s = baseState();
   const api = makeApi(s);
   api.migratePrograms(s);
-  const a = s.programs["p-daniel-cerys"];
+  const a = s.programs["p-person-a-person-b"];
   a.updatedAt = "2026-11-02T08:00:00.000Z"; a.version = 4;
   const mumProg = { id: "p-mum", members: ["Mum"], version: 2, updatedAt: "2026-11-01T00:00:00.000Z", order: ["w"], sessions: { w: sess("Walk", "Friday", []) } };
   const sharedNewer = Object.assign(JSON.parse(json(a)), { version: 5, updatedAt: "2026-11-03T08:00:00.000Z", order: ["a"], sessions: { a: a.sessions.a } });
-  const incoming = { programs: { "p-daniel-cerys": sharedNewer, "p-mum": mumProg }, programIds: { Mum: { id: "p-mum", updatedAt: 5 } } };
+  const incoming = { programs: { "p-person-a-person-b": sharedNewer, "p-mum": mumProg }, programIds: { Mum: { id: "p-mum", updatedAt: 5 } } };
   const tally = { added: 0, updated: 0 };
   api.mergePrograms(incoming, false, true, tally);
-  check("newest wins for the program both hold", s.programs["p-daniel-cerys"].version === 5 && s.programs["p-daniel-cerys"].order.length === 1);
+  check("newest wins for the program both hold", s.programs["p-person-a-person-b"].version === 5 && s.programs["p-person-a-person-b"].order.length === 1);
   check("a program nobody here holds is added", !!s.programs["p-mum"] && s.programIds.Mum && s.programIds.Mum.id === "p-mum");
   const older = Object.assign(JSON.parse(json(mumProg)), { version: 1, updatedAt: "2026-10-01T00:00:00.000Z", order: [], sessions: {} });
   api.mergePrograms({ programs: { "p-mum": older } }, false, true, { added: 0, updated: 0 });
@@ -152,15 +152,15 @@ const json = JSON.stringify;
 }
 {
   const s = baseState();
-  const env = { formDrafts: { "Cerys|a": { entries: [{}] } } };
+  const env = { formDrafts: { "Person B|a": { entries: [{}] } } };
   const api = makeApi(s, env);
   api.migratePrograms(s);
-  const incoming = { programs: { "p-daniel-cerys": Object.assign(JSON.parse(json(s.programs["p-daniel-cerys"])), { updatedAt: "2027-01-01T00:00:00.000Z", order: [] }) } };
+  const incoming = { programs: { "p-person-a-person-b": Object.assign(JSON.parse(json(s.programs["p-person-a-person-b"])), { updatedAt: "2027-01-01T00:00:00.000Z", order: [] }) } };
   api.mergePrograms(incoming, false, true, { added: 0, updated: 0 });
-  check("a program is held back while someone on it has a draft open", s.programs["p-daniel-cerys"].order.length === 2);
-  delete env.formDrafts["Cerys|a"];
+  check("a program is held back while someone on it has a draft open", s.programs["p-person-a-person-b"].order.length === 2);
+  delete env.formDrafts["Person B|a"];
   api.mergePrograms(incoming, false, true, { added: 0, updated: 0 });
-  check("and adopted once the draft is saved", s.programs["p-daniel-cerys"].order.length === 0);
+  check("and adopted once the draft is saved", s.programs["p-person-a-person-b"].order.length === 0);
 }
 
 // ---- program ids never collide ----
@@ -173,7 +173,7 @@ const json = JSON.stringify;
 
 // ---- accepting a change ----
 function mumStore() {
-  const s = { people: ["Daniel", "Mum"], activePerson: 1, programs: {}, programIds: {}, programChanges: [] };
+  const s = { people: ["Person A", "Mum"], activePerson: 1, programs: {}, programIds: {}, programChanges: [] };
   s.programs["p-mum"] = {
     id: "p-mum", members: ["Mum"], version: 3, updatedAt: "2026-11-01T00:00:00.000Z", order: ["full", "walk"],
     sessions: { full: sess("Full body", "Tuesday", [ex("Leg press", 2), ex("Row", 2)]), walk: sess("Walk", "Friday", [ex("Walk", 1)]) }
@@ -185,7 +185,7 @@ function proposal(s, mutate) {
   const api = makeApi(s), live = s.programs["p-mum"], work = JSON.parse(json(live));
   mutate(work);
   const d = api.diffPrograms(live, work);
-  return { api, c: { id: "c1", kind: "person", programId: "p-mum", from: "Daniel", baseVersion: live.version, base: d.base, proposed: d.proposed, status: "pending" } };
+  return { api, c: { id: "c1", kind: "person", programId: "p-mum", from: "Person A", baseVersion: live.version, base: d.base, proposed: d.proposed, status: "pending" } };
 }
 {
   const s = mumStore();
@@ -228,8 +228,8 @@ function proposal(s, mutate) {
   const api = makeApi(s);
   s.programs["p-mum"].sessions["full-body"] = sess("Full body", "Monday", []);
   s.programs["p-mum"].order.push("full-body");
-  const copy = { id: "c2", kind: "copy", programId: "p-mum", from: "Daniel", baseVersion: 3, base: { sessions: {} },
-    proposed: { sessions: { upper1: sess("Full body", "Tuesday", [ex("Bench", 3)], { person: "Daniel", cardio: true }) } }, status: "pending" };
+  const copy = { id: "c2", kind: "copy", programId: "p-mum", from: "Person A", baseVersion: 3, base: { sessions: {} },
+    proposed: { sessions: { upper1: sess("Full body", "Tuesday", [ex("Bench", 3)], { person: "Person A", cardio: true }) } }, status: "pending" };
   const res = api.applyEdit(s.programs["p-mum"], copy);
   const live = s.programs["p-mum"], key = res.applied[0];
   check("a copy lands under a key nobody has", res.applied.length === 1 && key === "full-body-2" && live.sessions[key].exercises.length === 1 && live.order.indexOf(key) >= 0, res);

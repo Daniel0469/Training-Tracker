@@ -3,7 +3,7 @@
 the store. Reads Garmin, writes only to scratchpad/proto-refresh26.json - the
 shared store is never opened.
 
-    python scratchpad/test_refresh26.py training-garmin 2026-08-26 Daniel
+    python scratchpad/test_refresh26.py training-garmin <date> <person>
 """
 import sys, os, json, copy, importlib.util
 

@@ -275,7 +275,7 @@ async function main() {
   {
     const sql = root("docs/supabase-schema.sql");
     const has = re => re.test(sql);
-    check("the pairing table has the columns Daniel specified", has(/create table if not exists public\.pairing \(\s*code_hash\s+text\s+primary key,\s*salt\s+text,\s*iv\s+text,\s*ciphertext\s+text,\s*created_at\s+timestamptz default now\(\),\s*expires_at\s+timestamptz not null,\s*attempts\s+int\s+default 0\s*\);/));
+    check("the pairing table has the columns the spec lists", has(/create table if not exists public\.pairing \(\s*code_hash\s+text\s+primary key,\s*salt\s+text,\s*iv\s+text,\s*ciphertext\s+text,\s*created_at\s+timestamptz default now\(\),\s*expires_at\s+timestamptz not null,\s*attempts\s+int\s+default 0\s*\);/));
     check("row level security is on for the pairing tables", has(/alter table public\.pairing\s+enable row level security;/) && has(/alter table public\.pair_attempts\s+enable row level security;/));
     check("a family member may insert and nobody may select", has(/create policy family_insert on public\.pairing\s+for insert to authenticated with check \(public\.is_family\(\)\);/) && !/grant[^;]*select[^;]*public\.pairing/i.test(sql) && has(/revoke all on public\.pairing, public\.pair_attempts from anon, authenticated;/) && has(/grant insert on public\.pairing to authenticated;/));
     check("every policy is dropped before it is created, so the file can run again", [...sql.matchAll(/create policy (\w+) on (public\.\w+)/g)].every(m => sql.includes("drop policy if exists " + m[1] + " on " + m[2] + ";")));

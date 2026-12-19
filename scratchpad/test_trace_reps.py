@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """Speed-trace rep segmentation, against real activities and a synthetic float.
 
-Reads Garmin, writes nothing. The float case has no real activity yet - Daniel's
+Reads Garmin, writes nothing. The float case has no real activity yet - the first person's
 threshold session hasn't been run - so it is proved on a constructed trace and
 must be re-checked against the real one afterwards.
 
-    python scratchpad/test_trace_reps.py training-garmin 23781117926 24053614591 23817366769
-    python scratchpad/test_trace_reps.py training-garmin-cerys 23781080809 24053658518
+    python scratchpad/test_trace_reps.py training-garmin <activity-id> <activity-id> <activity-id>
+    python scratchpad/test_trace_reps.py training-garmin-b <activity-id> <activity-id>
     python scratchpad/test_trace_reps.py --synthetic
 """
 import sys, os, json, importlib.util

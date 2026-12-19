@@ -3,8 +3,8 @@
 nothing - it enriches a COPY of the logged session in memory and prints what would
 have been attached.
 
-    python scratchpad/test_run_hr.py training-garmin 24053614591
-    python scratchpad/test_run_hr.py training-garmin-cerys 24053658518
+    python scratchpad/test_run_hr.py training-garmin <activity-id>
+    python scratchpad/test_run_hr.py training-garmin-b <activity-id>
 """
 import sys, os, json, copy, importlib.util
 

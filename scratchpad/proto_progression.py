@@ -3,12 +3,12 @@
 Newest data-backup-*.json in, scratchpad/proto-progression-state.json out. Adds logs dated
 after the real ones so Upper A shows every case:
 
-  Daniel  Bench press, all sets at the top of the range: progress, 62.5 kg
+  Person A  Bench press, all sets at the top of the range: progress, 62.5 kg
           Incline DB press, short of the top: hold at 22 kg
           Pallof press, all sets at the top and no known step: "Up one step"
           Face pull, all sets at the top with a Step line in the setup note: 22.8 kg
-          Triceps pushdown, due, but switched off for Daniel: plain boxes
-  Cerys   Bench press, three sessions at 35 kg and no rep gain: "Stalled"
+          Triceps pushdown, due, but switched off for Person A: plain boxes
+  Person B  Bench press, three sessions at 35 kg and no rep gain: "Stalled"
           Incline DB press, a coach target (14 kg, 10 reps, with a why) over the rule's 12 kg
 
 The shared store is never opened.
@@ -25,6 +25,7 @@ src = sorted(glob.glob(os.path.join(HERE, "data-backup-2*.json")))[-1]
 data = json.load(io.open(src, encoding="utf-8"))
 print("source:", os.path.basename(src))
 
+A, B = data["people"][:2]
 upper = data["program"]["sessions"]["upper1"]
 cols = {e["name"]: e["cols"] for e in upper["exercises"]}
 next_id = [1793100000000]
@@ -42,7 +43,7 @@ def log(person, date, work):
                          "feedback": "", "difficulty": None, "volume": 0, "durationSec": 3000})
 
 
-log("Daniel", "2026-11-01", {
+log(A, "2026-11-01", {
     "Bench press": (60, [8, 8, 8]),
     "Incline DB press": (22, [10, 9, 8]),
     "Pallof press": (6.8, [12, 12]),
@@ -50,20 +51,19 @@ log("Daniel", "2026-11-01", {
     "Triceps pushdown": (20.3, [12, 12]),
 })
 for date, reps in (("2026-10-28", [6, 6, 6]), ("2026-10-30", [6, 6, 6]), ("2026-11-01", [6, 5, 6])):
-    log("Cerys", date, {"Bench press": (35, reps)})
+    log(B, date, {"Bench press": (35, reps)})
 
 upper["setupNote"] = "Step: Face pull = 2.5"
 
 incline = next(e for e in upper["exercises"] if e["name"] == "Incline DB press")
-rule = progression.progression_for(data, "Cerys", incline)
-cerys = data["coaching"]["Cerys"]
-cerys["targets"] = {"Incline DB press": {
+rule = progression.progression_for(data, B, incline)
+data["coaching"][B]["targets"] = {"Incline DB press": {
     "kg": 14, "reps": 10,
     "why": "Three sessions at 12 kg and the last set looked easy. Try 14 kg for 10.",
-    "rule": rule["target"], "asOfLog": progression.latest_log_id(data, "Cerys", "Incline DB press"),
+    "rule": rule["target"], "asOfLog": progression.latest_log_id(data, B, "Incline DB press"),
     "updated": "2026-11-02"}}
 
-data["progression"] = {"Daniel": {"ex": {"Triceps pushdown": {"off": True, "updatedAt": 1793100000000}}}}
+data["progression"] = {A: {"ex": {"Triceps pushdown": {"off": True, "updatedAt": 1793100000000}}}}
 
 prog = data["program"]
 prog["order"] = [k for k in prog["order"] if k in prog["sessions"]]  # live store has orphan keys (2 Nov)

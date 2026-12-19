@@ -42,15 +42,16 @@ with patched(S, hub):
     for person in json.loads(store_text)["people"]:
         show(person)
     if "--writes" in sys.argv:
+        first = json.loads(store_text)["people"][0]
         print("\n-- write_coaching targets")
         bench = {"Bench press": {"kg": 60, "why": "keeps the bar speed"}}
-        print("differs, no why:", call("write_coaching", person="Daniel", targets={"Bench press": {"kg": 60}}))
-        print("unknown exercise:", call("write_coaching", person="Daniel", targets={"Nope": {"kg": 1, "why": "x"}}))
-        print("with why:", call("write_coaching", person="Daniel", targets=bench))
-        after = json.loads(hub.files["data.json"])["coaching"]["Daniel"]["targets"]
+        print("differs, no why:", call("write_coaching", person=first, targets={"Bench press": {"kg": 60}}))
+        print("unknown exercise:", call("write_coaching", person=first, targets={"Nope": {"kg": 1, "why": "x"}}))
+        print("with why:", call("write_coaching", person=first, targets=bench))
+        after = json.loads(hub.files["data.json"])["coaching"][first]["targets"]
         print("stored:", json.dumps(after))
-        print("active in progression:", [r["exercise"] for r in call("progression", person="Daniel")["exercises"] if r.get("coach")])
-        print("clear:", call("write_coaching", person="Daniel", targets={"Bench press": None}).get("ok"))
+        print("active in progression:", [r["exercise"] for r in call("progression", person=first)["exercises"] if r.get("coach")])
+        print("clear:", call("write_coaching", person=first, targets={"Bench press": None}).get("ok"))
         print("\n-- write_machine_step")
         for label, kw in (("add", dict(exercise="Seated row", step=2.5)),
                           ("replace", dict(exercise="Seated row", step=5)),

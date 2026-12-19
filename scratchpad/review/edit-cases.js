@@ -52,7 +52,7 @@ const lift = (name, rows, extra) => Object.assign({ name, cols: ["Weight (kg)", 
 const hold = (name, rows, extra) => Object.assign({ name, cols: ["Weight (kg)", "Time (s)"], timed: true, rows: rows.map(r => r.map(String)) }, extra || {});
 const mkLog = (id, date, person, entries, extra) => Object.assign({ id, updatedAt: id, date, person, sessionKey: "upper1",
   sessionName: "Upper A", entries, feedback: "", difficulty: null, volume: 0 }, extra || {});
-const mkState = logs => ({ people: ["Daniel", "Cerys"], weights: ["", ""], program: { order: [], sessions: {} }, bodyweights: [], logs, deletedLogs: [] });
+const mkState = logs => ({ people: ["Person A", "Person B"], weights: ["", ""], program: { order: [], sessions: {} }, bodyweights: [], logs, deletedLogs: [] });
 
 // ---- cases ----
 // Each case builds its own store, so none depends on another. t.eq compares by JSON.
@@ -60,35 +60,35 @@ const CASES = [];
 const add = (name, fn) => CASES.push({ name, fn });
 
 add("findPrs: a lift above the earlier best is a PR, the first ever and a tie are not", (A, t) => {
-  const state = mkState([mkLog(1, "2026-11-01", "Daniel", [lift("Bench press", [[60, 8]])])]);
+  const state = mkState([mkLog(1, "2026-11-01", "Person A", [lift("Bench press", [[60, 8]])])]);
   const api = A(state);
   const en = [lift("Bench press", [[62.5, 8]]), lift("Squat", [[100, 5]]), lift("Bench press", [[60, 8]])];
-  t.eq(api.findPrs(en, "Daniel", "2026-11-05").map(p => p.name + ":" + p.weight), ["Bench press:62.5"]);
+  t.eq(api.findPrs(en, "Person A", "2026-11-05").map(p => p.name + ":" + p.weight), ["Bench press:62.5"]);
   t.eq([en[0].pr, en[1].pr, en[2].pr], [62.5, undefined, undefined]);
 });
 add("findPrs: a timed hold is a PR only above the earlier hold at that weight", (A, t) => {
-  const state = mkState([mkLog(1, "2026-11-01", "Daniel", [hold("Plank", [[0, 40], [5, 30]])])]);
+  const state = mkState([mkLog(1, "2026-11-01", "Person A", [hold("Plank", [[0, 40], [5, 30]])])]);
   const api = A(state);
   const longer = [hold("Plank", [[0, 50]])], newWeight = [hold("Plank", [[10, 90]])];
-  t.eq(api.findPrs(longer, "Daniel", "2026-11-05"), [{ name: "Plank", weight: 0, hold: 50 }]);
-  t.eq(api.findPrs(newWeight, "Daniel", "2026-11-05"), []);
+  t.eq(api.findPrs(longer, "Person A", "2026-11-05"), [{ name: "Plank", weight: 0, hold: 50 }]);
+  t.eq(api.findPrs(newWeight, "Person A", "2026-11-05"), []);
 });
 add("findPrs: a given previous-best lookup replaces the saved logs", (A, t) => {
   const api = A(mkState([]));
   const prev = { best: () => 50, hold: () => 0 };
-  t.eq(api.findPrs([lift("Bench press", [[60, 8]])], "Daniel", "2026-11-05", prev).length, 1);
+  t.eq(api.findPrs([lift("Bench press", [[60, 8]])], "Person A", "2026-11-05", prev).length, 1);
 });
 
 const benchLogs = () => [
-  mkLog(1, "2026-11-01", "Daniel", [lift("Bench press", [[60, 8]])]),
-  mkLog(2, "2026-11-05", "Daniel", [lift("Bench press", [[62.5, 8]], { pr: 62.5 })]),
-  mkLog(3, "2026-11-09", "Daniel", [lift("Bench press", [[65, 8]], { pr: 65 })]),
+  mkLog(1, "2026-11-01", "Person A", [lift("Bench press", [[60, 8]])]),
+  mkLog(2, "2026-11-05", "Person A", [lift("Bench press", [[62.5, 8]], { pr: 62.5 })]),
+  mkLog(3, "2026-11-09", "Person A", [lift("Bench press", [[65, 8]], { pr: 65 })]),
 ];
 add("prChanges: raising an earlier session removes the later PRs it now beats", (A, t) => {
   const state = mkState(benchLogs());
   const api = A(state);
   state.logs[0].entries[0].rows = [["70", "8"]];
-  const ch = api.prChanges("Daniel", ["Bench press"], state.logs[0]);
+  const ch = api.prChanges("Person A", ["Bench press"], state.logs[0]);
   t.eq(ch.map(c => c.log.id + ":" + c.was + ">" + c.now), ["2:62.5>null", "3:65>null"]);
 });
 add("prChanges: lowering an earlier session gives a later session its PR", (A, t) => {
@@ -97,14 +97,14 @@ add("prChanges: lowering an earlier session gives a later session its PR", (A, t
   const state = mkState(logs);
   const api = A(state);
   state.logs[1].entries[0].rows = [["60", "8"]];
-  const ch = api.prChanges("Daniel", ["Bench press"], state.logs[1]);
+  const ch = api.prChanges("Person A", ["Bench press"], state.logs[1]);
   t.eq(ch.map(c => c.log.id + ":" + c.was + ">" + c.now), ["2:62.5>null", "3:null>62.5"]);
 });
 add("prChanges: writes nothing, applyPrChanges writes the flags and stamps only the logs that flipped", (A, t) => {
-  const state = mkState(benchLogs().concat([mkLog(4, "2026-11-10", "Daniel", [lift("Squat", [[100, 5]])])]));
+  const state = mkState(benchLogs().concat([mkLog(4, "2026-11-10", "Person A", [lift("Squat", [[100, 5]])])]));
   const api = A(state);
   state.logs[0].entries[0].rows = [["70", "8"]];
-  const ch = api.prChanges("Daniel", ["Bench press"], state.logs[0]);
+  const ch = api.prChanges("Person A", ["Bench press"], state.logs[0]);
   t.eq(state.logs[1].entries[0].pr, 62.5);
   api.applyPrChanges(ch, 999);
   t.eq(state.logs.map(l => l.updatedAt), [1, 999, 999, 4]);
@@ -117,32 +117,32 @@ add("prChanges: only the named exercises are looked at", (A, t) => {
   const state = mkState(logs);
   const api = A(state);
   state.logs[0].entries[0].rows = [["70", "8"]];
-  const ch = api.prChanges("Daniel", ["Bench press"], state.logs[0]);
+  const ch = api.prChanges("Person A", ["Bench press"], state.logs[0]);
   t.eq(ch.map(c => c.name), ["Bench press", "Bench press"]);
-  t.eq(api.prChanges("Daniel", [], state.logs[0]), []);
+  t.eq(api.prChanges("Person A", [], state.logs[0]), []);
 });
 add("prChanges: runs in date then id order whatever the array order, and skips the other person", (A, t) => {
   const logs = benchLogs().reverse();
-  logs.push(mkLog(7, "2026-11-02", "Cerys", [lift("Bench press", [[100, 5]])]));
+  logs.push(mkLog(7, "2026-11-02", "Person B", [lift("Bench press", [[100, 5]])]));
   const state = mkState(logs);
   const api = A(state);
   const first = state.logs.find(l => l.id === 1);
   first.entries[0].rows = [["70", "8"]];
-  const ch = api.prChanges("Daniel", ["Bench press"], first);
+  const ch = api.prChanges("Person A", ["Bench press"], first);
   t.eq(ch.map(c => c.log.id).sort(), [2, 3]);
 });
 add("prChanges: nothing before the edited session is touched", (A, t) => {
   const state = mkState(benchLogs());
   const api = A(state);
   state.logs[1].entries[0].rows = [["59", "8"]];
-  const ch = api.prChanges("Daniel", ["Bench press"], state.logs[1]);
+  const ch = api.prChanges("Person A", ["Bench press"], state.logs[1]);
   t.eq(ch.map(c => c.log.id + ":" + c.was + ">" + c.now), ["2:62.5>null"]);
 });
 add("prChanges: the edited session's PR value follows its new top set", (A, t) => {
   const state = mkState(benchLogs());
   const api = A(state);
   state.logs[2].entries[0].rows = [["66", "8"]];
-  const ch = api.prChanges("Daniel", ["Bench press"], state.logs[2]);
+  const ch = api.prChanges("Person A", ["Bench press"], state.logs[2]);
   t.eq(ch.map(c => c.log.id + ":" + c.was + ">" + c.now), ["3:65>66"]);
 });
 add("prChanges: warm-up sets never set a record", (A, t) => {
@@ -151,40 +151,40 @@ add("prChanges: warm-up sets never set a record", (A, t) => {
   const api = A(state);
   state.logs[2].entries[0].rows = [["100", "3"], ["65", "8"]];
   state.logs[2].entries[0].warmup = [0];
-  t.eq(api.prChanges("Daniel", ["Bench press"], state.logs[2]), []);
+  t.eq(api.prChanges("Person A", ["Bench press"], state.logs[2]), []);
 });
 add("prChanges: a second entry of the same name in a session does not raise the running best", (A, t) => {
   const state = mkState([
-    mkLog(1, "2026-11-01", "Daniel", [lift("Bench press", [[60, 8]]), lift("Bench press", [[80, 3]])]),
-    mkLog(2, "2026-11-05", "Daniel", [lift("Bench press", [[70, 8]])]),
+    mkLog(1, "2026-11-01", "Person A", [lift("Bench press", [[60, 8]]), lift("Bench press", [[80, 3]])]),
+    mkLog(2, "2026-11-05", "Person A", [lift("Bench press", [[70, 8]])]),
   ]);
   const api = A(state);
-  const ch = api.prChanges("Daniel", ["Bench press"], state.logs[0]);
+  const ch = api.prChanges("Person A", ["Bench press"], state.logs[0]);
   t.eq(ch.map(c => c.log.id + ":" + c.now), ["2:70"]);
 });
 add("prChanges: holds are compared at the same weight", (A, t) => {
   const state = mkState([
-    mkLog(1, "2026-11-01", "Daniel", [hold("Plank", [[0, 40]])]),
-    mkLog(2, "2026-11-05", "Daniel", [hold("Plank", [[0, 50], [5, 30]])]),
+    mkLog(1, "2026-11-01", "Person A", [hold("Plank", [[0, 40]])]),
+    mkLog(2, "2026-11-05", "Person A", [hold("Plank", [[0, 50], [5, 30]])]),
   ]);
   const api = A(state);
-  const ch0 = api.prChanges("Daniel", ["Plank"], state.logs[0]);
+  const ch0 = api.prChanges("Person A", ["Plank"], state.logs[0]);
   t.eq(ch0.map(c => c.log.id + ":" + c.now), ["2:50"]);
   state.logs[0].entries[0].rows = [["0", "60"]];
   state.logs[1].entries[0].pr = 50;
-  const ch1 = api.prChanges("Daniel", ["Plank"], state.logs[0]);
+  const ch1 = api.prChanges("Person A", ["Plank"], state.logs[0]);
   t.eq(ch1.map(c => c.log.id + ":" + c.was + ">" + c.now), ["2:50>null"]);
 });
 add("prChanges: a stale PR on a first-ever set is removed", (A, t) => {
-  const state = mkState([mkLog(1, "2026-11-01", "Daniel", [lift("Bench press", [[60, 8]], { pr: 60 })])]);
+  const state = mkState([mkLog(1, "2026-11-01", "Person A", [lift("Bench press", [[60, 8]], { pr: 60 })])]);
   const api = A(state);
-  const ch = api.prChanges("Daniel", ["Bench press"], state.logs[0]);
+  const ch = api.prChanges("Person A", ["Bench press"], state.logs[0]);
   t.eq(ch.map(c => c.was + ">" + c.now), ["60>null"]);
 });
 
 // ---- applyLogEdit ----
 const run = (rows, extra) => Object.assign({ name: "Treadmill run", cols: ["Distance (km)", "Time (mm:ss)", "Pace (min/km)"], rows: rows.map(r => r.map(String)) }, extra || {});
-const single = en => mkState([mkLog(10, "2026-11-05", "Daniel", [en], { garmin: { avg_hr: 150, rows_from: "reps" }, garminActivityId: 77, corrections: [{ at: "x" }] })]);
+const single = en => mkState([mkLog(10, "2026-11-05", "Person A", [en], { garmin: { avg_hr: 150, rows_from: "reps" }, garminActivityId: 77, corrections: [{ at: "x" }] })]);
 
 add("applyLogEdit: replaces the sets and keeps every other key on the entry and the log", (A, t) => {
   const en = lift("Bench press", [[60, 8], [60, 7]], { done: [0, 1], rpe: "8", load: "bw", bwPct: 65, muscles: ["chest"], smith: true, extraKey: 1 });
@@ -220,12 +220,12 @@ add("applyLogEdit: blank rows and a load with no reps drop out like a save, and 
 });
 add("applyLogEdit: an added set counts as done when the exercise has a done list, and not otherwise", (A, t) => {
   const ticked = lift("Bench press", [[60, 8]], { done: [0] }), plain = lift("Row", [[40, 10]]);
-  const state = mkState([mkLog(10, "2026-11-05", "Daniel", [ticked, plain])]), api = A(state);
+  const state = mkState([mkLog(10, "2026-11-05", "Person A", [ticked, plain])]), api = A(state);
   api.applyLogEdit(state.logs[0], { entries: [{ rows: [["60", "8"], ["60", "8"]], warmup: [], done: [0, 1] }, { rows: [["40", "10"], ["40", "9"]], warmup: [], done: [] }] }, 1);
   t.eq([state.logs[0].entries[0].done, state.logs[0].entries[1].done], [[0, 1], undefined]);
 });
 add("applyLogEdit: an exercise left with no sets goes, a run stays", (A, t) => {
-  const state = mkState([mkLog(10, "2026-11-05", "Daniel", [lift("Bench press", [[60, 8]]), lift("Row", [[40, 10]]), run([[5, "30:00", "6:00"]])])]), api = A(state);
+  const state = mkState([mkLog(10, "2026-11-05", "Person A", [lift("Bench press", [[60, 8]]), lift("Row", [[40, 10]]), run([[5, "30:00", "6:00"]])])]), api = A(state);
   const r = api.applyLogEdit(state.logs[0], { entries: [{ rows: [["", ""]], warmup: [], done: [] }, undefined, { rows: [["", "", ""]], warmup: [], done: [] }] }, 1);
   t.eq(state.logs[0].entries.map(e => e.name + ":" + e.rows.length), ["Row:1", "Treadmill run:0"]);
   t.eq(r.names.sort(), ["Bench press", "Treadmill run"]);
@@ -246,7 +246,7 @@ add("applyLogEdit: rows_from is left alone for typed rows, for a run not edited,
   log.garmin.rows_from = "reps";
   api.applyLogEdit(log, { entries: [{ rows: [["4", "30:00", "7:30"]], warmup: [], done: [], rpe: "6" }] }, 2);
   t.eq(log.garmin.rows_from, "reps");
-  const bare = mkState([mkLog(11, "2026-11-05", "Daniel", [run([[5, "30:00", "6:00"]])])]);
+  const bare = mkState([mkLog(11, "2026-11-05", "Person A", [run([[5, "30:00", "6:00"]])])]);
   A(bare).applyLogEdit(bare.logs[0], { entries: [{ rows: [["4", "30:00", "7:30"]], warmup: [], done: [] }] }, 1);
   t.eq(bare.logs[0].garmin, undefined);
 });
@@ -268,7 +268,7 @@ add("applyLogEdit: an edit that changes nothing leaves the log exactly as it was
 });
 add("applyLogEdit: an untouched exercise keeps odd saved rows, an edited one drops them", (A, t) => {
   const odd = lift("Bench press", [[60, ""], [60, 8]]);
-  const state = mkState([mkLog(10, "2026-11-05", "Daniel", [odd, lift("Row", [[40, 10]])])]), api = A(state);
+  const state = mkState([mkLog(10, "2026-11-05", "Person A", [odd, lift("Row", [[40, 10]])])]), api = A(state);
   const r = api.applyLogEdit(state.logs[0], { entries: [{ rows: [["60", ""], ["60", "8"]], warmup: [], done: [] }, { rows: [["40", "10"], ["40", "9"]], warmup: [], done: [] }] }, 5);
   t.eq(r.names, ["Row"]);
   t.eq(state.logs[0].entries[0].rows, [["60", ""], ["60", "8"]]);
@@ -302,30 +302,30 @@ const step = (id, at, extra) => Object.assign({ kind: "edit", at, names: [], log
 const edit70 = { entries: [{ rows: [["70", "8"]], warmup: [], done: [] }] };
 
 add("undo: steps come back newest first, and a person keeps only their last five", (A, t) => {
-  const state = mkState([mkLog(1, "2026-11-01", "Daniel", []), mkLog(2, "2026-11-01", "Cerys", [])]), api = A(state);
-  for (let i = 1; i <= 7; i++) api.pushUndo("Daniel", step(1, Date.now() + i));
-  api.pushUndo("Cerys", step(2, Date.now()));
-  t.eq(api.undoSteps("Daniel").length, 5);
-  t.eq(api.newestUndo("Daniel").at > api.undoSteps("Daniel")[0].at, true);
-  t.eq(api.undoSteps("Cerys").length, 1);
-  api.popUndo("Daniel");
-  t.eq(api.undoSteps("Daniel").length, 4);
+  const state = mkState([mkLog(1, "2026-11-01", "Person A", []), mkLog(2, "2026-11-01", "Person B", [])]), api = A(state);
+  for (let i = 1; i <= 7; i++) api.pushUndo("Person A", step(1, Date.now() + i));
+  api.pushUndo("Person B", step(2, Date.now()));
+  t.eq(api.undoSteps("Person A").length, 5);
+  t.eq(api.newestUndo("Person A").at > api.undoSteps("Person A")[0].at, true);
+  t.eq(api.undoSteps("Person B").length, 1);
+  api.popUndo("Person A");
+  t.eq(api.undoSteps("Person A").length, 4);
   t.eq(api.newestUndo("Nobody"), null);
 });
 add("undo: steps older than 14 days and steps for a deleted session are dropped", (A, t) => {
-  const state = mkState([mkLog(1, "2026-11-01", "Daniel", []), mkLog(2, "2026-11-02", "Daniel", [])]), api = A(state);
-  api.pushUndo("Daniel", step(1, Date.now() - 15 * 24 * 3600 * 1000));
-  api.pushUndo("Daniel", step(1, Date.now() - 13 * 24 * 3600 * 1000));
-  api.pushUndo("Daniel", step(2, Date.now()));
-  t.eq(api.undoSteps("Daniel").length, 2);
+  const state = mkState([mkLog(1, "2026-11-01", "Person A", []), mkLog(2, "2026-11-02", "Person A", [])]), api = A(state);
+  api.pushUndo("Person A", step(1, Date.now() - 15 * 24 * 3600 * 1000));
+  api.pushUndo("Person A", step(1, Date.now() - 13 * 24 * 3600 * 1000));
+  api.pushUndo("Person A", step(2, Date.now()));
+  t.eq(api.undoSteps("Person A").length, 2);
   state.logs.splice(1, 1);
-  t.eq(api.undoSteps("Daniel").map(s => s.logs[0].id), [1]);
+  t.eq(api.undoSteps("Person A").map(s => s.logs[0].id), [1]);
 });
 add("undo: a broken or missing store never stops an edit", (A, t) => {
   const broken = { getItem() { throw new Error("blocked"); }, setItem() { throw new Error("blocked"); } };
   const state = mkState(benchLogs()), api = A(state, { localStorage: broken });
   t.eq(api.commitLogEdit(state.logs[0], edit70).length, 2);
-  t.eq(api.newestUndo("Daniel"), null);
+  t.eq(api.newestUndo("Person A"), null);
 });
 add("undo: undoing an edit restores the sets, the records on the later sessions and the edit stamps", (A, t) => {
   const state = mkState(benchLogs()), api = A(state), before = JSON.stringify(state.logs);
@@ -333,40 +333,40 @@ add("undo: undoing an edit restores the sets, the records on the later sessions 
   const snapped = JSON.stringify(state.logs);
   api.commitLogEdit(state.logs[0], edit70);
   t.eq(state.logs.map(l => l.entries[0].pr), [undefined, undefined, undefined]);
-  t.eq(api.newestUndo("Daniel").logs.map(x => x.id), [1, 2, 3]);
-  const s = api.undoStep("Daniel", 4242);
+  t.eq(api.newestUndo("Person A").logs.map(x => x.id), [1, 2, 3]);
+  const s = api.undoStep("Person A", 4242);
   t.eq(s.kind, "edit");
   t.eq(state.logs.map(l => l.entries[0].pr), [undefined, 62.5, 65]);
   t.eq(state.logs[0].entries[0].rows, [["60", "8"]]);
   t.eq([state.logs[0].editedAt, state.logs[0].garmin.rows_from], [null, "reps"]);
   t.eq(state.logs.map(l => l.updatedAt).slice(0, 3), [4242, 4242, 4242]);
-  t.eq(api.newestUndo("Daniel"), null);
+  t.eq(api.newestUndo("Person A"), null);
 });
 add("undo: undoing a run edit puts the watch's stamp back", (A, t) => {
   const state = single(run([[5, "30:00", "6:00"]])), api = A(state);
   api.commitLogEdit(state.logs[0], { entries: [{ rows: [["4", "30:00", "7:30"]], warmup: [], done: [] }] });
   t.eq(state.logs[0].garmin.rows_from, "edited in app");
-  api.undoStep("Daniel", 9);
+  api.undoStep("Person A", 9);
   t.eq([state.logs[0].garmin.rows_from, state.logs[0].entries[0].rows], ["reps", [["5", "30:00", "6:00"]]]);
 });
 add("undo: a session that was never edited does not gain an editedAt key", (A, t) => {
   const state = mkState(benchLogs()), api = A(state);
   api.commitLogEdit(state.logs[0], edit70);
-  api.undoStep("Daniel", 4);
+  api.undoStep("Person A", 4);
   t.eq(["editedAt" in state.logs[1], "editedAt" in state.logs[2], state.logs[0].editedAt], [false, false, null]);
 });
 add("undo: a step for another person is left alone", (A, t) => {
-  const state = mkState(benchLogs().concat([mkLog(5, "2026-11-01", "Cerys", [lift("Bench press", [[30, 8]])])])), api = A(state);
+  const state = mkState(benchLogs().concat([mkLog(5, "2026-11-01", "Person B", [lift("Bench press", [[30, 8]])])])), api = A(state);
   api.commitLogEdit(state.logs[3], { entries: [{ rows: [["35", "8"]], warmup: [], done: [] }] });
   api.commitLogEdit(state.logs[0], edit70);
-  api.undoStep("Daniel", 7);
-  t.eq(api.newestUndo("Cerys").logs[0].id, 5);
+  api.undoStep("Person A", 7);
+  t.eq(api.newestUndo("Person B").logs[0].id, 5);
   t.eq(state.logs[3].entries[0].rows, [["35", "8"]]);
 });
 add("undo: it notices when a session has changed since the edit", (A, t) => {
   const state = mkState(benchLogs()), api = A(state);
   api.commitLogEdit(state.logs[0], edit70);
-  const s = api.newestUndo("Daniel");
+  const s = api.newestUndo("Person A");
   t.eq(api.undoDrifted(s), false);
   state.logs[1].entries[0].rows = [["99", "1"]];
   t.eq(api.undoDrifted(s), true);
@@ -374,16 +374,16 @@ add("undo: it notices when a session has changed since the edit", (A, t) => {
 add("undo: a note step puts the note back and leaves the sets and volume alone", (A, t) => {
   const state = single(lift("Bench press", [[60, 8]])), api = A(state), log = state.logs[0];
   log.feedback = "new"; log.volume = 12345;
-  api.pushUndo("Daniel", { kind: "note", at: Date.now(), names: [], logs: [{ id: 10, before: { feedback: "old" }, after: { feedback: "new" } }] });
-  t.eq(api.undoDrifted(api.newestUndo("Daniel")), false);
-  api.undoStep("Daniel", 8);
+  api.pushUndo("Person A", { kind: "note", at: Date.now(), names: [], logs: [{ id: 10, before: { feedback: "old" }, after: { feedback: "new" } }] });
+  t.eq(api.undoDrifted(api.newestUndo("Person A")), false);
+  api.undoStep("Person A", 8);
   t.eq([log.feedback, log.volume, log.entries[0].rows, log.updatedAt], ["old", 12345, [["60", "8"]], 8]);
 });
 add("undo: the steps hold copies, so later changes to the session do not leak into them", (A, t) => {
   const state = mkState(benchLogs()), api = A(state);
   api.commitLogEdit(state.logs[0], edit70);
   state.logs[0].entries[0].rows[0][0] = "1";
-  t.eq(api.newestUndo("Daniel").logs[0].after.entries[0].rows, [["70", "8"]]);
+  t.eq(api.newestUndo("Person A").logs[0].after.entries[0].rows, [["70", "8"]]);
 });
 
 // ---- runners ----
