@@ -21,7 +21,7 @@
   }
   :root[data-theme="dark"]{
     color-scheme: dark;
-    /* Design v3 dark palette (docs/design-v3.md). */
+    /* Design v3 dark palette (Training-Data/docs/design-v3.md). */
     --bg:#121417; --card:#1B1E22; --card-2:#24282D; --input-bg:#24282D; --ink:#ECEDEE; --muted:#9BA1A8;
     --line:#2A2E34; --line-2:#2F343A; --ink-2:#C9CDD2; --nav:#16191C; --on-brand:#121417;
     --gold:#E8C15A; --gold-ink:#2A1F00; --pr-tint:#2A2617;

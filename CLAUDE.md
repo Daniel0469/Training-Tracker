@@ -4,11 +4,12 @@ A two-person workout + health tracker. Plain static site (no build step, no fram
 folder and it runs. Deployed on GitHub Pages. See `README.md` for the file layout.
 
 **The project docs are not in this repo.** They live in the private Training-Data repo, in its
-`docs/` folder: `C:\Users\danie\Documents\Training-Data\docs\`. That folder holds the status and
-handoff notes, the backlog, setup guides, feature proposals and specs, the chat starter prompts
+`docs/` folder, checked out next to this one: `..\Training-Data\docs\`. That folder holds the status and
+handoff notes, the backlog, feature proposals and specs, the chat starter prompts
 (`prompts/`) and the training method files (`methods/`). Read `docs\PROJECT-STATUS.md` and
 `docs\CHATS.md` there first. This public repo holds no personal details: no names, emails, weights,
-heart rates, goals or timetables. Keep it that way.
+heart rates, goals or timetables. Keep it that way. The setup guides (`docs/supabase-setup.md`,
+`docs/supabase-schema.sql`, `docs/running-import.md`) stay here.
 
 ## Conventions (please follow on every change)
 

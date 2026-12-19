@@ -124,7 +124,7 @@ function fillStateDefaults(s){
 function migrateMachineNotes(s){
   // Migrate the old shared notes - but only on an install WITHOUT cloud sync. A
   // synced phone takes its settings from the store, where they were migrated
-  // with the coaching prose sorted out (scratchpad/apply_machine_settings.py);
+  // with the coaching prose sorted out (a one-off script, now in the private repo);
   // copying this phone's local prose first would push it straight back up.
   var hasSync=false;
   try{ var sc=JSON.parse(localStorage.getItem(SYNC_KEY)||"{}"); hasSync=!!(sc.repo&&sc.token); }catch(e){}
@@ -1805,7 +1805,7 @@ function exerciseCardsHtml(exs, p, prev, coach){
     // Grouped exercises get a wrapping .superset card; each inner .ex card is
     // otherwise unchanged, so every existing per-card system (wireExCard,
     // drafts, RPE, warm-ups) keeps working exactly as it does for a standalone
-    // exercise - see docs/PROJECT-STATUS.md "Next up" item 6 for why.
+    // exercise - see Training-Data/docs/PROJECT-STATUS.md "Next up" item 6 for why.
     html += block.type==="group" ? '<div class="superset"><div class="superset-label">'+ico("swap")+'Superset</div>'+cardsHtml+'</div>' : cardsHtml;
   });
   return html;
@@ -4198,7 +4198,7 @@ function drawMeasureChart(person){
 }
 
 // ---- Food: the Progress pane for meals the Home Hub captures -------------
-// View only. Meals are added and fixed in the hub (docs/home-hub-link.md); this
+// View only. Meals are added and fixed in the hub (Training-Data/docs/home-hub-link.md); this
 // side shows each day against the person's targets.
 let foodChart=null, foodMetric="protein";
 function foodTarget(person){ return (state.nutritionTargets||{})[person]||{}; }
@@ -5245,7 +5245,7 @@ function renderNotSetupList(){
         ?'<b>Cloud sync</b> - '+(sbOn() ? 'family storage is connected' : 'configured')+' on this device.'
         :'<b>Cloud sync</b> - not set up on this device. Needs a private GitHub repo + access token (above).')+'</p>'
     + '<p style="margin:0 0 8px"><b>Garmin auto-import</b> - not set up. Needs its own MCP server, a Garmin login, and a scheduled sync job on a laptop running Claude Code (see mcp-garmin/README.md).</p>'
-    + '<p style="margin:0 0 8px"><b>AI coaching</b> - not set up. Needs the coaching MCP server, plus someone running a coaching chat for you (see docs/prompts/coaching.md).</p>'
+    + '<p style="margin:0 0 8px"><b>AI coaching</b> - not set up. Needs the coaching MCP server, plus someone running a coaching chat for you (see prompts/coaching.md in the Training-Data docs).</p>'
     + '<div class="hint" style="margin:0">This device supports up to <b>2 accounts</b>. A third person needs their own separate device/install.</div>';
 }
 // A suggestion's statuses: "proposed" (the coach raised it, nobody has decided yet)
@@ -5440,7 +5440,7 @@ function tombstoneLog(id){ tombstoneLogs([id]); }
 // Unstamped rows count as 0, so they always lose to a tombstone.
 function bwTombstone(person, date){ return (state.deletedBodyweights||[]).find(function(t){ return t && t.person===person && t.date===date; }); }
 function bwIsDeleted(b){ var t=bwTombstone(b.person, b.date); return !!t && !((+b.updatedAt||0) > (+t.deletedAt||0)); }
-// Meals deleted in the Home Hub (docs/home-hub-link.md, deletedMeals): a meal is gone
+// Meals deleted in the Home Hub (Training-Data/docs/home-hub-link.md, deletedMeals): a meal is gone
 // when its tombstone is at least as new as its updatedAt. Only the hub deletes meals.
 function mealTombstone(id){ return (state.deletedMeals||[]).find(function(t){ return t && t.id===id; }); }
 function mealIsDeleted(m){ var t=mealTombstone(m.id); return !!t && !((+m.updatedAt||0) > (+t.deletedAt||0)); }
@@ -5670,7 +5670,7 @@ function mergeMeals(data, tally){
   // Meals: upsert by id, same as logs. Written by the Home Hub app (barcode /
   // camera capture) into the shared store; this app displays them. Unknown
   // fields are kept as-is so the hub can add some without a change here.
-  // See docs/home-hub-link.md for the agreed shape.
+  // See Training-Data/docs/home-hub-link.md for the agreed shape.
   if(Array.isArray(data.meals)){
     if(!Array.isArray(state.meals)) state.meals=[];
     // Same conflict rule as logs - the hub is a second writer, so a wholesale
@@ -5752,7 +5752,7 @@ function mergeInData(data, adoptConfig, fromSync){
   mergeCoachQuestions(data, tally);
   mergeMeasurements(data, tally);
   mergeNewestPerPerson("nutritionTargets", data, tally);
-  // Written by the Home Hub (docs/home-hub-link.md, calorie targets).
+  // Written by the Home Hub (Training-Data/docs/home-hub-link.md, calorie targets).
   mergeNewestPerPerson("bodyProfile", data, tally);
   mergeNewestPerKey("dayMarks", data, tally);
   // Limiters: authored centrally like coaching, so incoming wins per person.
@@ -7073,7 +7073,7 @@ function renderHelp(){
      +p('<b>Heart rate zones</b> shows your max, resting and threshold HR plus the bpm range of each training zone (Z1 warm up through Z5 maximum), straight from your Garmin settings. Runs that Garmin has linked also get a <b>zone bar</b> under them on Home and in History - which zones you actually spent the run in, and how long in each.')
      +p('<b>Sleep &amp; recovery</b> appears on Home only if you <b>wear your watch overnight</b> - your last night\'s sleep, its stages as one coloured bar (deep, REM, light, awake), sleep score, overnight HRV, resting and overnight heart rate, breathing rate and, once Garmin has enough to go on, a readiness score. Nights you didn\'t wear it are simply not there, and with no nights at all the card doesn\'t appear. Worth knowing: <b>HRV needs about three weeks</b> of consistent overnight wear before Garmin will call a reading high or low - you\'ll see the number well before the verdict.')
      +p('<b>Estimated 5k</b> is what you\'d likely run a 5k in right now. Your <b>coach</b> works it out from your logged runs, using Garmin\'s own race prediction as one input rather than gospel - that prediction comes from a VO₂max model and reads optimistic when you\'ve only done easy runs. The card says what the estimate is based on and how confident it is; before the coach has looked, it shows Garmin\'s raw number marked <b>unreviewed</b>. Expect <b>low confidence</b> until you do a hard effort or a time trial - that\'s the single best thing to make it accurate.')
-     +p('<b>Updating your zones:</b> they only refresh when someone runs the zone sync on the laptop, because zones barely ever change so it isn\'t worth doing automatically. After changing them on Garmin, run <code>python mcp-garmin/server.py --hrzones training-garmin</code> (or <code>--hrzones training-garmin-cerys</code>). That refreshes the ranges <i>and</i> tidies up past runs - filling in a missing zone bar, and restoring the run itself into the exercise list on any older cardio session that only shows the <b>Garmin</b> summary line. It\'s safe to re-run any time - it does nothing when nothing has changed.'));
+     +p('<b>Updating your zones:</b> they only refresh when someone runs the zone sync on the laptop, because zones barely ever change so it isn\'t worth doing automatically. After changing them on Garmin, run <code>python mcp-garmin/server.py --hrzones training-garmin</code> (or the same command with the second person\'s server name). That refreshes the ranges <i>and</i> tidies up past runs - filling in a missing zone bar, and restoring the run itself into the exercise list on any older cardio session that only shows the <b>Garmin</b> summary line. It\'s safe to re-run any time - it does nothing when nothing has changed.'));
 
   h+=card('1 &middot; Pick who you are',
       p('A brand-new install starts blank - no accounts, no program. <b>Create your account</b> with a name and a colour swatch to get going; nothing else is needed. A second person can join the same device later via <b>+ Add</b> next to the name toggle (or skip it and stay solo).')

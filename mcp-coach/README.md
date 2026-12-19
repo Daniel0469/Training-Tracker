@@ -19,7 +19,7 @@ laptop, on your **Claude subscription - no API billing**.
 Everything written lands in the shared `data.json` and reaches the phones on their next sync,
 except the profile and decision files, which sit in the private store repo (below).
 
-The coach's memory, per person (method: `docs/methods/coaching-behaviour-method.md`):
+The coach's memory, per person (method: `Training-Data/docs/methods/coaching-behaviour-method.md`):
 - `coach/<name>/profile.md` is the current truth and `write_coach_profile` replaces the whole file,
   so read `coach_profile` first and carry forward everything still true.
 - `coach/<name>/decisions.md` is append-only. `add_coach_decision` adds an entry (change before and

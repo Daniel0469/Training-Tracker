@@ -38,9 +38,10 @@ the browser's `localStorage`. Deployable as-is on GitHub Pages.
   the command-line case files).
 
 ## Project documents
-The project documents (status, backlog, setup guides, the chat starter prompts and the training
-method files) are not in this repo. They live in the private Training-Data repo, in its `docs/` folder:
-`C:\Users\danie\Documents\Training-Data\docs\`. Start with `PROJECT-STATUS.md` and `CHATS.md` there.
+The project documents (status, backlog, the chat starter prompts and the training method files) are
+not in this repo. They live in the private Training-Data repo, in its `docs/` folder. Start with
+`PROJECT-STATUS.md` and `CHATS.md` there. The setup guides stay here: `docs/supabase-setup.md`,
+`docs/supabase-schema.sql` and `docs/running-import.md`.
 
 ## Running locally
 No build step. Serve the folder with any static file server, e.g.:

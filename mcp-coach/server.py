@@ -1392,7 +1392,7 @@ def get_nutrition(data, person, days=14, today=None):
     Meals the hub deleted (`deletedMeals`) are left out. Fibre is None on a day with
     none recorded, since meals from before 26 Oct 2026 carry none. `done` says the person
     marked the day fully logged in the hub. Only done days feed the hub's weekly calorie
-    target, which it sets with a `reason` (docs/home-hub-link.md, calorie targets)."""
+    target, which it sets with a `reason` (Training-Data/docs/home-hub-link.md, calorie targets)."""
     today = today or datetime.date.today()
     target = (data.get("nutritionTargets") or {}).get(person) or {}
     marks = (data.get("dayMarks") or {}).get(person) or {}
@@ -1707,7 +1707,7 @@ def get_progression(data, person):
 #   coach/<name>/profile.md    current truth, replaced as a whole
 #   coach/<name>/decisions.md  append-only, with an index of active and due decisions on top
 # and the open questions in data.json (coachQuestions[person]) so the app can show and answer them.
-# The method is docs/methods/coaching-behaviour-method.md.
+# The method is Training-Data/docs/methods/coaching-behaviour-method.md.
 def _coach_path(person, name):
     if _sb_on():
         return f"coach/{person}/{name}"
@@ -1867,7 +1867,7 @@ def _decisions_text(person, blocks):
     return "\n".join([
         f"# Decisions: {person}", "",
         "Append-only. New decisions go at the end. A review adds dated lines and sets the response fields.",
-        "The index is rebuilt on every write. Method: docs/methods/coaching-behaviour-method.md.", "",
+        "The index is rebuilt on every write. Method: Training-Data/docs/methods/coaching-behaviour-method.md.", "",
         "## Index", "", f"Active (proposed, approved, applied). Today is {index['today']}.", "",
         *index["active"], "", "Due for review (review date is today or earlier):", "", *index["due"], "",
         ENTRIES_HEADING, "", "\n".join(b.rstrip() + "\n" for b in blocks)])
@@ -2306,7 +2306,7 @@ def _register(mcp):
         program and BOTH of them see the same text. So a note addressed to one of them does
         NOT belong here - put it in write_coaching(by_session=...), which is per person.
         The rule: no person-specific lines in a warm-up or
-        cool-down. See docs/methods/coaching-method.md, Part 3, "Writing warm-ups and cool-downs" -
+        cool-down. See Training-Data/docs/methods/coaching-method.md, Part 3, "Writing warm-ups and cool-downs" -
         it also settles what a cool-down is (stretches and breathing, never strength work),
         that decision rules and traffic lights do not go in a warm-up, and that a stated
         duration is computed from the list rather than guessed. Read it before writing one,
@@ -2372,7 +2372,7 @@ def _register(mcp):
 
         The notes follow the same rules as write_session_notes: no person-specific lines
         (those go in write_coaching), no decision rules in a warm-up, and a cool-down is
-        stretches and breathing rather than strength work. See docs/methods/coaching-method.md,
+        stretches and breathing rather than strength work. See Training-Data/docs/methods/coaching-method.md,
         Part 3. Adding a session is structural, so unless the owner has asked for it directly,
         raise it with propose_suggestion_tool first rather than creating it unannounced."""
         return json.dumps(add_session(name, day, exercises, person, warmup,
@@ -2560,7 +2560,7 @@ def _register(mcp):
         KEEP ALL FIVE SHORT (the notes were slimmed and the run notes cut to match). Instructions only: steps and belt blocks as "- " lines, never a
         table aligned with spaces; a lap map as "- Lap 1 - ..." lines; one report-back line.
         No dated stories ("on 26 August..."), no "why" paragraphs - that reasoning goes in
-        `why` or the summary. docs/methods/coaching-method.md Part 3 lists what was cut.
+        `why` or the summary. Training-Data/docs/methods/coaching-method.md Part 3 lists what was cut.
 
         `why` is the reason, in two to four short sentences, and you should always pass it: it becomes
         the coach note on that session, so they read it while they train, and it lands in
@@ -2677,7 +2677,7 @@ def _register(mcp):
         be the EXACT exercise name of a flexibility test they have logged, because the
         app tags that row of the Progress > Flex ladder with it. This is a judgement,
         not a number: centimetres on different tests are not comparable, so decide it
-        from the assessment per docs/methods/flexibility-method.md (the test that is the
+        from the assessment per Training-Data/docs/methods/flexibility-method.md (the test that is the
         hard stop for the skill, e.g. a wedge that buys squat depth means the ankle is
         the stop). Merged per skill - pass only the skills you are changing. Pass
         {"Skill": null} to clear one once that rung is fixed and the re-test has not
@@ -2699,7 +2699,7 @@ def _register(mcp):
         """The coach's memory file for `person`: coach/<person>/profile.md, their current truth
         (goals, authority, dated and sourced safety notes, active program, preferences, response
         patterns, checkpoint). Read it, and the decisions index, before advising anyone. Method:
-        docs/methods/coaching-behaviour-method.md."""
+        Training-Data/docs/methods/coaching-behaviour-method.md."""
         return json.dumps(get_coach_profile(load_data(), person), indent=2)
 
     @mcp.tool()
