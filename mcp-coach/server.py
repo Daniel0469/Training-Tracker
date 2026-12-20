@@ -760,6 +760,9 @@ def _clean_exercise(e, i):
             out[opt] = e[opt]
     if e.get("muscles"):
         out["muscles"] = list(e["muscles"])
+    # Levels: a bodyweight move logged by variation, easiest first. Each set picks one.
+    if e.get("levels"):
+        out["levels"] = [str(l).strip() for l in e["levels"] if str(l).strip()]
     return out
 
 
@@ -940,7 +943,8 @@ def get_program_changes(data, include_done=False):
 class _Refused(Exception):
     """A write tool turning a request down: args[0] holds the fields of the reply."""
 
-def _change_op(session, exercise, names, sets, target, add, remove, warmup, move_after, rest_sec):
+def _change_op(session, exercise, names, sets, target, add, remove, warmup, move_after, rest_sec,
+               levels=None):
     """The (op, fields) of a proposed program change. Raises _Refused when it can't be made."""
     if move_after is not None:
         # Order is the one thing the coach could never change, and it is the
@@ -976,9 +980,11 @@ def _change_op(session, exercise, names, sets, target, add, remove, warmup, move
             fields["warmup"] = str(warmup)
         if rest_sec is not None:
             fields["restSec"] = int(rest_sec)
+        if levels is not None:
+            fields["levels"] = [str(l).strip() for l in levels if str(l).strip()]
         if not fields:
             raise _Refused({"error": "Nothing to change - pass sets, target, warmup, "
-                                     "rest_sec, add or remove."})
+                                     "rest_sec, levels, add or remove."})
     if op in ("edit", "remove", "move") and exercise not in names:
         raise _Refused({"error": f"{exercise!r} is not in {session!r}.", "exercises": names})
     if op == "add" and exercise in names:
@@ -987,7 +993,7 @@ def _change_op(session, exercise, names, sets, target, add, remove, warmup, move
 
 def propose_program_change(session, exercise, why, sets=None, target=None,
                            add=None, remove=False, after="", warmup=None,
-                           move_after=None, rest_sec=None):
+                           move_after=None, rest_sec=None, levels=None):
     """Propose one change to the program. It waits on that exercise in the app's
     Program tab until someone ticks it, and the app applies it - see the tool
     docstring for why that matters.
@@ -1005,7 +1011,7 @@ def propose_program_change(session, exercise, why, sets=None, target=None,
         names = [e.get("name") for e in (sess.get("exercises") or [])]
         try:
             op, fields = _change_op(session, exercise, names, sets, target, add, remove,
-                                    warmup, move_after, rest_sec)
+                                    warmup, move_after, rest_sec, levels)
         except _Refused as why_not:
             failed.update(why_not.args[0])
             return None
@@ -2228,7 +2234,8 @@ def _register(mcp):
                              target: str | None = None, add: dict | None = None,
                              remove: bool = False, after: str = "",
                              warmup: str | None = None,
-                             move_after: str | None = None, rest_sec: int | None = None) -> str:
+                             move_after: str | None = None, rest_sec: int | None = None,
+                             levels: list[str] | None = None) -> str:
         """Propose ONE change to the program. It appears on that exercise in their
         Program tab with the reason and a tick, and the APP applies it when they accept
         - you are not waiting on a developer, and neither are they. This is how a set
@@ -2249,6 +2256,9 @@ def _register(mcp):
           Lower 1 and went unlogged for months.
         * remove an exercise - pass remove=True. Their past logs of it are kept; it
           just stops being prescribed. Use sparingly, and say what replaces it.
+        * levels - pass `levels`, easiest first, for a bodyweight move that progresses by
+          variation (["Bent knees", "Straight legs"]). Each set then picks a level, and
+          every set at the top of the reps moves the target up one level. [] removes them.
 
         Keep an exercise NAME identical to one already used if you want its history to
         continue - records, the Last column and the progress chart all key on the name.
@@ -2258,7 +2268,7 @@ def _register(mcp):
         something that isn't in that session. One change per call."""
         return json.dumps(propose_program_change(session, exercise, why, sets, target,
                                                  add, remove, after, warmup,
-                                                 move_after, rest_sec), indent=2)
+                                                 move_after, rest_sec, levels), indent=2)
 
     @mcp.tool()
     def write_log_entry(session_id: str, exercise: str, rows: list, why: str = "") -> str:

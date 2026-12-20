@@ -183,6 +183,8 @@
      cell until its own value is clipped - "5:27" was rendering as "5:2" on a
      375px phone. The table scrolls inside .sets-wrap instead. */
   table.sets input{width:100%;padding:7px 8px;min-width:3.4em;border-radius:10px}
+  table.sets select{width:100%;min-width:0;padding:7px 8px;border-radius:10px;text-overflow:ellipsis}
+  td.lv-cell{width:44%}
   .setno{color:var(--muted);font-family:var(--mono);font-weight:700;width:30px;text-align:center;font-size:13px;cursor:pointer;user-select:none}
   th.setno-h,th.done-cell{text-align:center}
   .setno[data-setno]:hover{color:var(--brand)}
@@ -457,6 +459,7 @@
   .timer-row{margin-bottom:2px}
   .diff.diff-sm button{height:26px;font-size:12px;border-radius:7px}
   #exForm table.sets input:not([type=checkbox]){min-height:26px;height:26px;padding:2px 7px;border-radius:7px;font-size:13.5px}
+  #exForm table.sets select{min-height:26px;height:26px;padding:0 4px;border-radius:7px;font-size:13px}
   td.done-cell,th.done-cell{width:36px}
   #exForm td.done-cell input[type="checkbox"]{width:24px;min-width:0;height:24px;border-radius:7px}
   td.done-cell input[type="checkbox"]::after{width:9px;height:4.5px;border-width:0 0 2px 2px}
@@ -528,6 +531,7 @@
   .ed-discard{background:var(--card-2);border:1px solid var(--bad);border-radius:14px;padding:10px 12px;margin-top:12px}
   #editLogDlg table.sets{border-spacing:0 3px}
   #editLogDlg table.sets input{min-height:34px;padding:4px 7px;font-size:14px}
+  #editLogDlg table.sets select{min-height:34px;padding:4px 6px;font-size:14px}
   #editLogDlg .rm-cell{width:40px;text-align:center}
   #editLogDlg tr.wset td.rm-cell{opacity:1}
   #editLogDlg .diff.diff-sm button{height:32px}

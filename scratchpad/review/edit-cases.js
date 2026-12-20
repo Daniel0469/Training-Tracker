@@ -206,6 +206,18 @@ add("applyLogEdit: removing a set renumbers the warm-up and done marks", (A, t) 
   api.applyLogEdit(state.logs[0], { entries: [{ rows: [["40", "5"], ["100", "8"], ["100", "7"]], warmup: [0], done: [1, 2] }] }, 1);
   t.eq([state.logs[0].entries[0].rows.length, state.logs[0].entries[0].warmup, state.logs[0].entries[0].done], [3, [0], [1, 2]]);
 });
+add("applyLogEdit: removing a set keeps each set's level with its set", (A, t) => {
+  const en = lift("Lying leg raise", [[0, 12], [0, 12], [0, 9]], { rowLevels: ["Straight legs", "Straight legs", "Bent knees"] });
+  const state = single(en), api = A(state);
+  api.applyLogEdit(state.logs[0], { entries: [{ rows: [["0", "12"], ["0", "9"]], warmup: [], done: [], rowLevels: ["Straight legs", "Bent knees"] }] }, 1);
+  t.eq([state.logs[0].entries[0].rows, state.logs[0].entries[0].rowLevels], [[["0", "12"], ["0", "9"]], ["Straight legs", "Bent knees"]]);
+});
+add("applyLogEdit: changing only a set's level is a change", (A, t) => {
+  const en = lift("Lying leg raise", [[0, 12]], { rowLevels: ["Bent knees"] });
+  const state = single(en), api = A(state);
+  const r = api.applyLogEdit(state.logs[0], { entries: [{ rows: [["0", "12"]], warmup: [], done: [], rowLevels: ["Straight legs"] }] }, 1);
+  t.eq([r.changed, state.logs[0].entries[0].rowLevels], [true, ["Straight legs"]]);
+});
 add("applyLogEdit: a removed warm-up row drops the warmup key, and so do emptied done marks", (A, t) => {
   const en = lift("Squat", [[40, 5], [100, 8]], { warmup: [0], done: [0] });
   const state = single(en), api = A(state);

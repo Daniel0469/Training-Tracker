@@ -948,6 +948,41 @@ function progHistory(entries, low, assist){
   });
   return out;
 }
+// One summary per logged session for an exercise with levels, oldest first: the working level L
+// (an index into `levels`, the most common one, ties to the harder), the reps at it, whether any
+// working row was a miss, and the heaviest added weight w. A row with no level, or one no longer
+// in the list, reads as the first level.
+function levelHistory(entries, levels, low){
+  const out=[];
+  entries.forEach(function(e){
+    const warm=e.warmup||[], done=Array.isArray(e.done) ? e.done : null, rowLevels=e.rowLevels||[];
+    const rows=[];
+    (e.rows||[]).forEach(function(r,i){ if(warm.indexOf(i)<0) rows.push([i, r||[], Math.max(0, levels.indexOf(rowLevels[i]))]); });
+    if(!rows.length) return;
+    const counts=new Map();
+    rows.forEach(function(x){ counts.set(x[2],(counts.get(x[2])||0)+1); });
+    let L=null;
+    counts.forEach(function(c,v){ if(L===null || c>counts.get(L) || (c===counts.get(L) && v>L)) L=v; });
+    let miss=false, w=0;
+    const reps=[];
+    rows.forEach(function(x){
+      const n=progNum(x[1][1]);
+      if(n===null || n<low || (done && done.indexOf(x[0])<0)) miss=true;
+      if(x[2]===L) reps.push(n||0);
+      w=Math.max(w, progNum(x[1][0])||0);
+    });
+    out.push({L:L, n:reps.length, reps:reps, miss:miss, w:w});
+  });
+  return out;
+}
+// Hold at the working level; with every set at the range top, the next level, or load once the
+// hardest level is done.
+function levelResult(last, levels, sets, rng){
+  const due=last.n>=sets && !last.miss && Math.min.apply(null,last.reps)>=rng.high;
+  if(!due) return progResult("hold", {w:0, level:levels[last.L]});
+  if(last.L+1<levels.length) return progResult("progress", {w:0, level:levels[last.L+1], flag:"Next level"});
+  return progResult("zero", {w:0, level:levels[last.L], flag:"Ready for load"});
+}
 // The weights a machine has been used at (typed weights within PROG_MERGE are one setting) and
 // the step between them: the finest gap seen at least twice. Confident needs three weights and
 // every gap a whole multiple of the step.
@@ -1002,7 +1037,7 @@ function progNextWeight(w, step, ladder, assist){
   return Math.max(0, progRound(w+sign*step));
 }
 function progResult(status, o){
-  return Object.assign({status:status, w:null, target:null, step:null, source:null, streak:0, stalled:false, flag:null, why:null}, o);
+  return Object.assign({status:status, w:null, target:null, step:null, source:null, streak:0, stalled:false, flag:null, why:null, level:null}, o);
 }
 // Why the rule does not cover this exercise, or null when it does.
 function progApplies(ex){
@@ -1019,7 +1054,12 @@ function progApplies(ex){
 function progCore(entries, ex, ctx){
   const why=progApplies(ex);
   if(why) return progResult("off", {why:why});
-  const rng=parseRange(ex.target), assist=ex.load==="assist";
+  const rng=parseRange(ex.target), assist=ex.load==="assist", levels=ex.levels||[];
+  if(levels.length){
+    const byLevel=levelHistory(entries, levels, rng.low);
+    if(!byLevel.length) return progResult("none", {level:levels[0]});
+    if(byLevel[byLevel.length-1].w<=0) return levelResult(byLevel[byLevel.length-1], levels, ex.sets, rng);
+  }
   const hist=progHistory(entries, rng.low, assist);
   if(!hist.length) return progResult("none");
   const last=hist[hist.length-1];
@@ -1085,7 +1125,7 @@ function progPool(name){
 }
 function progressionFor(person, ex){
   const entries=progEntries(person).get(ex.name)||[], results=progIndex[person].results, override=stepFor(ex.name);
-  const key=[ex.name, ex.target, ex.sets, ex.load||"", (ex.muscles||[]).join(","), override, ex.step||""].join("|");
+  const key=[ex.name, ex.target, ex.sets, ex.load||"", (ex.muscles||[]).join(","), override, ex.step||"", (ex.levels||[]).join(",")].join("|");
   if(!results.has(key)) results.set(key, progCore(entries.map(x=>x.entry), ex, {override:override, pool:progPool(ex.name)}));
   return results.get(key);
 }
@@ -1134,26 +1174,64 @@ function featSet(person, key, value){
 // The coach's current notes for a person: empty while their Garmin and coach switch is off, so
 // every coach card, note and target reads as if nothing was written.
 function coachOf(person){ return featOn(person, "garmin") ? ((state.coaching||{})[person]||{}) : {}; }
+const PROG_FLAGS=["Stalled", "Up one step", "Next level", "Ready for load"];
 // What the Log form shows for one exercise: the weight and reps to aim for (the coach's when one
-// still applies, else the rule's), the line for a coach target, and a flag. null shows nothing.
+// still applies, else the rule's), the level for an exercise with levels, the line for a coach
+// target, and a flag. null shows nothing.
 function progTarget(person, ex){
   if(!person || !isLifting(ex) || isTimed(ex) || !progOn(person, ex.name)) return null;
   const rule=progressionFor(person, ex), coach=coachTargetFor(person, ex.name), rng=parseRange(ex.target);
   const kg=coach ? progNum(coach.kg) : rule.target;
-  if(kg===null || kg===undefined) return null;
+  if((kg===null || kg===undefined) && !rule.level) return null;
   const coachReps=coach && coach.reps!=null && String(coach.reps).trim()!=="" ? String(coach.reps) : "";
   const ruleKg=rule.target!==null ? rule.target : coach && coach.rule;
   return {
-    kg:String(kg),
+    kg:kg==null ? "" : String(kg),
+    level:rule.level,
     repsPh:coachReps || (rng && rng.low<rng.high ? rng.low+"-"+rng.high : ""),
     top:coachReps ? (coachReps.match(/\d+/g)||[]).pop()||"" : rng ? String(rng.high) : "",
-    flag:rule.flag==="Stalled" || rule.flag==="Up one step" ? rule.flag : null,
+    flag:PROG_FLAGS.indexOf(rule.flag)>=0 ? rule.flag : null,
     coachLine:coach ? 'Coach target '+kg+' kg'+(ruleKg!=null && ruleKg!==kg ? ' (rule '+ruleKg+')' : '')+(coach.why ? ': '+coach.why : '') : ""
   };
 }
 // Escaped display of one logged row across its columns. Lifting reads
 // "weight x reps"; anything else (cardio/running) joins its filled cells.
 function fmtRow(cols, r){ return esc(rowPlain(cols, r)); }
+// ---- Levels: bodyweight exercises that progress by variation (ex.levels, easiest first) ----
+// A logged entry keeps the level of each saved set in rowLevels, by the same index as rows.
+function hasLevels(ex){ return !!(ex && Array.isArray(ex.levels) && ex.levels.length); }
+function levelSelectHtml(levels, value){
+  return '<select data-lv data-def="'+esc(value)+'" aria-label="Level">'+levels.map(l=>'<option'+(l===value?' selected':'')+'>'+esc(l)+'</option>').join("")+'</select>';
+}
+// The level a new set starts on: the rule's when it is on, else the one last used, else the first.
+function levelDefault(person, ex){
+  const rule=person ? progressionFor(person, ex) : {};
+  if(rule.level && progOn(person, ex.name)) return rule.level;
+  const logged=person ? progEntries(person).get(ex.name)||[] : [];
+  const last=levelHistory(logged.slice(-1).map(x=>x.entry), ex.levels, 0)[0];
+  return last ? ex.levels[last.L] : ex.levels[0];
+}
+// One saved set as text: "Straight legs x 12", "Straight legs +2 kg x 12", or the plain row.
+function entryRowPlain(en, ri){
+  const r=(en.rows||[])[ri]||[], lv=(en.rowLevels||[])[ri];
+  if(!lv) return rowPlain(en.cols, r);
+  return levelText(lv, parseFloat(r[0]), String(r[1]==null ? "" : r[1]).trim());
+}
+// A whole entry's working sets, one group per level in a row: "Bent knees 12, 12 · Straight legs 10".
+// A set saved without a level reads as `first`, the way the progression rule reads it.
+function levelsLastText(en, first){
+  const warm=en.warmup||[], groups=[];
+  (en.rows||[]).forEach(function(r, i){
+    if(warm.indexOf(i)>=0) return;
+    const head=levelText((en.rowLevels||[])[i]||first, parseFloat(r[0]), ""), g=groups[groups.length-1];
+    const reps=String(r[1]==null ? "" : r[1]).trim()||"-";
+    if(g && g.head===head) g.reps.push(reps); else groups.push({head:head, reps:[reps]});
+  });
+  return groups.map(g=>g.head+" "+g.reps.join(", ")).join(" · ");
+}
+// Runs show a single Last run line and levelled exercises a Last line, instead of a per-set column.
+function lastColumn(ex){ return !isRunning(ex) && !hasLevels(ex); }
+function levelText(level, kg, reps){ return level+(kg>0 ? " +"+kg+" kg" : "")+(reps ? " x "+reps : ""); }
 function daysAgo(dateStr){
   return Math.round((new Date() - new Date(dateStr+"T12:00:00"))/86400000);
 }
@@ -1285,13 +1363,15 @@ function captureDraft(){
   const entries=[]; let any=false;
   form.querySelectorAll(".ex").forEach(card=>{
     const ei=+card.dataset.ei;
-    const rows=[], done=[], warm=[];
+    const rows=[], done=[], warm=[], rowLevels=[];
     card.querySelectorAll("tbody tr").forEach(tr=>{
       const vals=[]; let rowHas=false;
       tr.querySelectorAll('[data-c]').forEach(inp=>{ vals.push(inp.value); if(inp.value!=="") rowHas=true; });
       const dn=tr.querySelector('[data-done]').checked;
       const wu=tr.classList.contains("wset");
-      rows.push(vals); done.push(dn); warm.push(wu);
+      const lv=tr.querySelector("[data-lv]");
+      rows.push(vals); done.push(dn); warm.push(wu); rowLevels.push(lv ? lv.value : null);
+      if(lv && lv.value!==lv.dataset.def) rowHas=true;
       if(rowHas||dn||wu) any=true;
     });
     const rpeSel=card.querySelector('[data-exrpe] button.sel');
@@ -1300,7 +1380,7 @@ function captureDraft(){
     const smithEl=card.querySelector('[data-exsmith]');
     const smith=!!(smithEl&&smithEl.checked);
     if(smith) any=true;
-    entries[ei]={rows,done,warm,rpe,smith};
+    entries[ei]={rows,done,warm,rpe,smith,rowLevels};
     // A changed set count is worth persisting on its own, so sets you add or
     // remove survive a re-render even before anything has been typed.
     // Runs deliberately render one blank split row whatever the program says
@@ -1342,6 +1422,8 @@ function restoreDraft(){
       const tr=tb.rows[i]; if(!tr) return;
       const inputs=tr.querySelectorAll('[data-c]');
       (r||[]).forEach((v,ci)=>{ if(inputs[ci]) inputs[ci].value=v; });
+      const lv=tr.querySelector("[data-lv]"), saved=(d.rowLevels||[])[i];
+      if(lv && ex.levels.indexOf(saved)>=0) lv.value=saved;
       if(isRunning(ex)) updatePace(tr, ex);
       if(d.warm && d.warm[i]){
         tr.classList.add("wset");
@@ -1888,8 +1970,8 @@ function colInputAttr(ex, ci){
 // A Last cell longer than "102.5 x 10" is text (a note from the last session) and wraps; a short one stays on one line.
 const PREV_TEXT_CHARS=10;
 function setRowHtml(n,ex,prevCell){
-  const pt = progTarget(state.people[state.activePerson], ex);
-  let cells="";
+  const person=state.people[state.activePerson], pt = progTarget(person, ex);
+  let cells = hasLevels(ex) ? '<td class="lv-cell">'+levelSelectHtml(ex.levels, levelDefault(person, ex))+'</td>' : "";
   ex.cols.forEach((c,ci)=>{
     let attr = colInputAttr(ex, ci);
     const sw = isTimed(ex) && ci===1 ? '<button type="button" class="mini sw" data-sw title="Stopwatch">'+ico("timer")+'</button>' : '';
@@ -1900,7 +1982,7 @@ function setRowHtml(n,ex,prevCell){
   // A run has no per-row Last (its splits don't line up week to week - see
   // renderExForm), so it drops the column and its three inputs get the width.
   return '<tr><td class="setno" data-setno data-n="'+n+'" title="Tap to mark as a warm-up set">'+n+'</td>'+cells
-    + (isRunning(ex) ? '' : '<td class="prev'+(String(prevCell).length>PREV_TEXT_CHARS ? ' prev-text' : '')+'">'+prevCell+'</td>')
+    + (!lastColumn(ex) ? '' : '<td class="prev'+(String(prevCell).length>PREV_TEXT_CHARS ? ' prev-text' : '')+'">'+prevCell+'</td>')
     + '<td class="done-cell"><input type="checkbox" data-done title="Mark set done"><span class="medal" data-medal hidden>PR</span></td></tr>';
 }
 // A target placeholder reads as the plain column label on a warm-up row.
@@ -1944,13 +2026,12 @@ function renderExForm(ex,ei,last,prevDate,lastFrom,coach,lastRun){
   // rep. Blank rows are dropped on save either way, so an untouched rep table
   // still leaves the entry for Garmin to fill.
   const rows = Math.max(1, ex.sets||1);
-  const fmt = r => fmtRow(ex.cols, r);
   let body="";
   for(let i=0;i<rows;i++){
     // Per-set "Last" only makes sense for lifting; a run's km-by-km splits don't
     // line up session to session, so runs show a single "Last run" line instead.
     const r = !running && last && last.rows[i] ? last.rows[i] : null;
-    body += setRowHtml(i+1, ex, r?fmt(r):"-");
+    body += setRowHtml(i+1, ex, r?esc(entryRowPlain(last, i)):"-");
   }
   let lastTop=-Infinity;
   if(last && isLifting(ex)) last.rows.forEach(r=>{ const w=parseFloat(r[0]); if(!isNaN(w)&&w>lastTop) lastTop=w; });
@@ -1970,6 +2051,8 @@ function renderExForm(ex,ei,last,prevDate,lastFrom,coach,lastRun){
       + '</div></div>'
     + warmupHtml
     + (running && lastRun ? '<div class="recent">'+ico("run")+'Last run: <b>'+esc(lastRun)+'</b></div>' : "")
+    + (hasLevels(ex) && last ? '<div class="recent">'+ico("clock")+'Last'+(prevDate?' · '+relShort(prevDate):'')+': <b>'+esc(levelsLastText(last, ex.levels[0]))+'</b></div>' : "")
+    + (prog && prog.level ? '<div class="recent">'+ico("target")+'Aim for <b>'+esc(prog.level)+'</b>'+(prog.top?', '+esc(prog.top)+' reps on every set':'')+'</div>' : "")
     // Saved machine settings read out in place - no point hiding the seat height
     // behind a tap when you're stood at the machine. The 🔧 still opens the
     // editor (which replaces this line while it's open).
@@ -1982,8 +2065,8 @@ function renderExForm(ex,ei,last,prevDate,lastFrom,coach,lastRun){
     + (coach || (prog && prog.coachLine) ? '<div class="coach">'+ico("chat")+'<div>'
         + esc((prog ? prog.coachLine : "")+(prog && prog.coachLine && coach ? "\n" : "")+coach)+'</div></div>' : "")
     + (lastFrom?'<div class="recent">'+ico("clock")+'<b>Last</b> is from <b>'+esc(lastFrom)+'</b>, not this session</div>':"")
-    + '<div class="sets-wrap"><table class="sets"><thead><tr><th class="setno-h">Set</th>'+ex.cols.map(c=>'<th>'+esc(colLabel(c))+'</th>').join("")
-    + (running ? '' : '<th class="prev" title="'+esc(prevDate)+(lastFrom?' · '+esc(lastFrom):"")+'">Last'+(prevDate?' · '+relShort(prevDate):"")+'</th>')
+    + '<div class="sets-wrap"><table class="sets"><thead><tr><th class="setno-h">Set</th>'+(hasLevels(ex) ? '<th>Level</th>' : '')+ex.cols.map(c=>'<th>'+esc(colLabel(c))+'</th>').join("")
+    + (!lastColumn(ex) ? '' : '<th class="prev" title="'+esc(prevDate)+(lastFrom?' · '+esc(lastFrom):"")+'">Last'+(prevDate?' · '+relShort(prevDate):"")+'</th>')
     + '<th class="done-cell">&#10003;</th></tr></thead><tbody>'+body+'</tbody></table></div>'
     // RPE isn't a lifting-only idea - a treadmill interval session has an
     // effort level just as much as a set of squats does, and so does a set of
@@ -2024,6 +2107,8 @@ function addSetRow(btn){
   tb.insertAdjacentHTML("beforeend", setRowHtml(tb.rows.length+1, ex, "-"));
   const tr=tb.rows[tb.rows.length-1];
   wireSetRow(tr, ex, cardBestWeight(ex));
+  const levelAbove=tr.previousElementSibling && tr.previousElementSibling.querySelector("[data-lv]");
+  if(levelAbove) tr.querySelector("[data-lv]").value=levelAbove.value;
   if(isLifting(ex)){
     const firstWeight=tb.rows[0].querySelector('[data-c="0"]');
     const w=tr.querySelector('[data-c="0"]');
@@ -2183,6 +2268,18 @@ function wireExCard(card, ex){
       mirrored=val;
     });
   }
+  const firstLevel = tbody.rows[0] && tbody.rows[0].querySelector("[data-lv]");
+  if(firstLevel){
+    // The first set's level carries down to the sets still on the level it had, like the weight.
+    let mirrored=firstLevel.value;
+    firstLevel.addEventListener("change", ()=>{
+      Array.from(tbody.rows).slice(1).forEach(tr=>{
+        const s=tr.querySelector("[data-lv]");
+        if(s && s.value===mirrored) s.value=firstLevel.value;
+      });
+      mirrored=firstLevel.value;
+    });
+  }
   if(ex.warmup && ex.warmup.indexOf("%")>=0){
     updateWarmup(card, ex);
     tbody.addEventListener("input", ()=>updateWarmup(card, ex));
@@ -2221,7 +2318,7 @@ function isSetRow(cols, vals){
 // The entry logged on one exercise card, or null when nothing was entered.
 function readEntryFromCard(card, ex){
   const name=ex.name || card.dataset.name;
-  const rows=[], warmup=[], done=[];
+  const rows=[], warmup=[], done=[], rowLevels=[];
   card.querySelectorAll("tbody tr").forEach(tr=>{
     const vals=Array.from(tr.querySelectorAll('[data-c]')).map(inp=>inp.value.trim());
     if(isSetRow(ex.cols, vals)){
@@ -2230,6 +2327,8 @@ function readEntryFromCard(card, ex){
       // dropped above, so the two lists drift apart without this.
       const cb=tr.querySelector("[data-done]");
       if(cb && cb.checked) done.push(rows.length);
+      const lv=tr.querySelector("[data-lv]");
+      if(lv) rowLevels.push(lv.value);
       rows.push(vals);
     }
   });
@@ -2244,6 +2343,7 @@ function readEntryFromCard(card, ex){
   // actually been done against what was planned. Older entries carry none,
   // so the bar only counts sessions saved with them.
   if(done.length) en.done=done;
+  if(rowLevels.length){ en.rowLevels=rowLevels; en.levels=ex.levels.slice(); }
   // Seconds from the first set ticked to the last (2 Nov).
   const tk=(exTicks[draftKey()]||{})[name];
   const secs=tk ? Math.round((tk[1]-tk[0])/1000) : 0;
@@ -2398,19 +2498,22 @@ function setIndexList(en, key, list){ if(list.length) en[key]=list; else delete 
 // the lists renumbered. An entry whose rows and marks are as they were keeps its saved rows untouched.
 // Every other key stays as it was.
 function editedEntry(en, ed){
-  const out=clone(en), raw=(ed.rows||[]).map(trimRow), warm=ed.warmup||[], done=ed.done||[];
+  const out=clone(en), raw=(ed.rows||[]).map(trimRow), warm=ed.warmup||[], done=ed.done||[], lv=ed.rowLevels;
   const same=sameJson(raw, (en.rows||[]).map(trimRow))
     && sameJson(warm.slice().sort(numSort), (en.warmup||[]).slice().sort(numSort))
-    && sameJson(done.slice().sort(numSort), (en.done||[]).slice().sort(numSort));
+    && sameJson(done.slice().sort(numSort), (en.done||[]).slice().sort(numSort))
+    && (!lv || sameJson(lv, en.rowLevels||[]));
   if(!same){
-    const rows=[], warmup=[], ticked=[];
+    const rows=[], warmup=[], ticked=[], levels=[];
     raw.forEach(function(vals, i){
       if(!isSetRow(en.cols, vals)) return;
       if(warm.indexOf(i)>=0) warmup.push(rows.length);
       if(done.indexOf(i)>=0) ticked.push(rows.length);
+      if(lv) levels.push(lv[i]);
       rows.push(vals);
     });
     out.rows=rows; setIndexList(out, "warmup", warmup); setIndexList(out, "done", ticked);
+    if(lv) out.rowLevels=levels;
   }
   if(ed.rpe!==undefined && String(ed.rpe==null?"":ed.rpe)!==String(en.rpe==null?"":en.rpe)){
     if(ed.rpe==null || ed.rpe==="") delete out.rpe; else out.rpe=String(ed.rpe);
@@ -2477,8 +2580,8 @@ function editToast(flips){
   if(lost.length) parts.push((gained.length ? "" : "PR ")+"removed from "+list(lost));
   return "Saved"+(parts.length ? " - "+parts.join(", ") : "");
 }
-function editRowHtml(en, vals, n, warm, done){
-  const cells=en.cols.map(function(c, ci){
+function editRowHtml(en, vals, n, warm, done, level){
+  const cells=(hasLevels(en) ? '<td class="lv-cell">'+levelSelectHtml(en.levels, level||en.levels[0])+'</td>' : '')+en.cols.map(function(c, ci){
     const v=vals[ci];
     return '<td><input data-c="'+ci+'"'+colInputAttr(en, ci)+' value="'+esc(v==null ? "" : v)+'" placeholder="'+esc(colLabel(c))+'"></td>';
   }).join("");
@@ -2488,10 +2591,10 @@ function editRowHtml(en, vals, n, warm, done){
 }
 function editExHtml(en, ei){
   const wu=en.warmup||[], dn=en.done||[];
-  const rows=(en.rows||[]).map((r, ri)=>editRowHtml(en, r, ri+1, wu.indexOf(ri)>=0, dn.indexOf(ri)>=0)).join("");
+  const rows=(en.rows||[]).map((r, ri)=>editRowHtml(en, r, ri+1, wu.indexOf(ri)>=0, dn.indexOf(ri)>=0, (en.rowLevels||[])[ri])).join("");
   return '<div class="ed-ex" data-eex="'+ei+'" data-hasdone="'+(Array.isArray(en.done) ? 1 : 0)+'">'
     + '<div class="ed-name">'+esc(en.name)+(en.pr ? ' '+PR_BADGE : '')+'</div>'
-    + '<div class="sets-wrap"><table class="sets"><thead><tr><th class="setno-h">Set</th>'
+    + '<div class="sets-wrap"><table class="sets"><thead><tr><th class="setno-h">Set</th>'+(hasLevels(en) ? '<th>Level</th>' : '')
     + en.cols.map(c=>'<th>'+esc(colLabel(c))+'</th>').join("")+'<th class="rm-cell"></th></tr></thead><tbody>'+rows+'</tbody></table></div>'
     + (ratesRpe(en) || en.rpe!=null ? '<div class="rpe"><div class="rpe-lbl">RPE</div><div class="diff diff-sm" data-exrpe>'+diffButtonsHtml(true)+'</div></div>' : '')
     + '<div class="row" style="justify-content:flex-end;margin-top:6px"><button type="button" class="mini" data-eadd>+ set</button></div></div>';
@@ -2516,7 +2619,8 @@ function addEditRow(card, en){
   // A lift starts at the weight above it, the way the log form mirrors the first weight down.
   const above=isLifting(en) ? Array.from(tbody.querySelectorAll('tr:not(.wset) [data-c="0"]')).map(i=>i.value).filter(Boolean).pop() : "";
   const vals=en.cols.map((c, ci)=>ci===0 ? (above||"") : "");
-  tbody.insertAdjacentHTML("beforeend", editRowHtml(en, vals, tbody.rows.length+1, false, card.dataset.hasdone==="1"));
+  const levelAbove=Array.from(tbody.querySelectorAll("[data-lv]")).map(s=>s.value).pop();
+  tbody.insertAdjacentHTML("beforeend", editRowHtml(en, vals, tbody.rows.length+1, false, card.dataset.hasdone==="1", levelAbove));
   wireEditRow(tbody.rows[tbody.rows.length-1], en);
 }
 function openEditLog(id){
@@ -2563,6 +2667,7 @@ function readEditDialog(){
       if(tr.dataset.done==="1") done.push(i);
     });
     const ed={rows, warmup, done}, rpe=card.querySelector("[data-exrpe]");
+    if(card.querySelector("[data-lv]")) ed.rowLevels=Array.from(card.querySelectorAll("tbody [data-lv]")).map(s=>s.value);
     if(rpe){ const sel=rpe.querySelector("button.sel"); ed.rpe=sel ? sel.dataset.d : ""; }
     entries[+card.dataset.eex]=ed;
   });
@@ -2931,7 +3036,7 @@ function entryDetailHtml(e){
   }
   return '<tr><td><b>'+esc(e.name)+(e.pr?' '+PR_BADGE:'')+'</b>'+(e.smith?' <span class="hint" style="margin:0">Smith</span>':'')+(e.rpe!=null?' <span class="hint" style="margin:0">RPE '+esc(e.rpe)+'</span>':'')+'</td><td>'
     + e.rows.map((r,ri)=>{
-        let s=fmtRow(e.cols||[], r);
+        let s=esc(entryRowPlain(e, ri));
         return (e.warmup&&e.warmup.indexOf(ri)>=0)?'<span class="wu-tag">'+s+' (w)</span>':s;
       }).join(" · ")+'</td></tr>';
 }
@@ -3119,7 +3224,7 @@ function describeChange(c){
   // on the bottom edge of the platform, press through the balls of the feet →
   // setting 4, pad at shoulder height" is unreadable on a card. Name the field and
   // show the new value, which is the part being decided.
-  const LONG={warmup:"Warm-up sets", notes:"Machine settings"};
+  const LONG={warmup:"Warm-up sets", notes:"Machine settings", levels:"Levels"};
   if(c.fields && c.fields.restSec!=null){
     const was=ex&&ex.restSec;
     bits.push("rest: "+(was?fmtMmSs(was):"-")+" → "+fmtMmSs(+c.fields.restSec));
@@ -3127,7 +3232,7 @@ function describeChange(c){
   Object.keys(c.fields||{}).forEach(f=>{
     if(f==="restSec") return;
     const was=ex ? ex[f] : undefined;
-    if(LONG[f]){ bits.push(LONG[f]+" → "+(String(c.fields[f]||"").trim()||"(cleared)")); return; }
+    if(LONG[f]){ bits.push(LONG[f]+" → "+([].concat(c.fields[f]||[]).join(", ").trim()||"(cleared)")); return; }
     bits.push(f+": "+(was===undefined||was===""?"-":was)+" → "+c.fields[f]);
   });
   return bits.join(" · ") || "No change";
@@ -3737,9 +3842,11 @@ function renderProgress(){
   let recTable;
   if(recNames.length){
     recTable='<div class="sets-wrap"><table class="rec"><thead><tr><th>Exercise</th><th>Best</th><th>e1RM</th><th>When</th></tr></thead><tbody>'
-      + recNames.map(function(n){ const r=recs[n]; const e=epley(r.kg, r.reps);
+      + recNames.map(function(n){ const r=recs[n]; const e=r.level ? NaN : epley(r.kg, r.reps);
           const recent=daysAgo(r.date)<=14;
-          return '<tr'+(recent?' class="rec-new"':'')+'><td>'+esc(n)+'</td><td class="num"><b>'+(Math.round(r.kg*10)/10)+'</b>'+(r.reps!=null?' × '+r.reps:'')+loadBreakdown(r)+'</td>'
+          const bestCell=r.level ? '<b>'+esc(levelText(r.level, r.kg, r.reps))+'</b>'
+            : '<b>'+(Math.round(r.kg*10)/10)+'</b>'+(r.reps!=null?' × '+r.reps:'')+loadBreakdown(r);
+          return '<tr'+(recent?' class="rec-new"':'')+'><td>'+esc(n)+'</td><td class="num">'+bestCell+'</td>'
             + '<td class="num">'+(isNaN(e)?"–":Math.round(e))+'</td><td class="ex-meta num" title="'+esc(r.date)+'">'+relShort(r.date)+'</td></tr>'; }).join("")
       + '</tbody></table></div>';
   } else {
@@ -4834,6 +4941,7 @@ function openExDlg(sessionKey,ei,todayOnly){
   document.getElementById("exGarmin").checked = ex.garminRun===true;
   document.getElementById("exLoad").value = ex.load || "";
   document.getElementById("exBwPct").value = ex.bwPct || 100;
+  document.getElementById("exLevels").value = (ex.levels||[]).join("\n");
   const timed=ex.timed||{};
   document.getElementById("exTimed").checked=isTimed(ex);
   document.getElementById("exHold").value=timed.holdSec?fmtMmSs(timed.holdSec):"";
@@ -5010,6 +5118,8 @@ document.getElementById("exSave").onclick=()=>{
   if(restSec) ex.restSec=restSec;
   const step=parseFloat(document.getElementById("exStep").value);
   if(step>0 && isLifting(ex)) ex.step=Math.min(10, step);
+  const levels=document.getElementById("exLevels").value.split(/\r?\n/).map(l=>l.trim()).filter((l, i, all)=>l && all.indexOf(l)===i);
+  if(levels.length && isLifting(ex)) ex.levels=levels;
   if(document.getElementById("exGarmin").checked) ex.garminRun=true;
   if(document.getElementById("exTimed").checked){
     ex.timed={};
@@ -5776,6 +5886,7 @@ function personRecords(person){
   state.logs.filter(l=>l.person===person).forEach(function(l){
     (l.entries||[]).forEach(function(e){
       if(!isLifting(e)) return;
+      if(hasLevels(e) && e.rowLevels) return levelRecord(best, e, l.date);
       workRows(e).forEach(function(r){
         const w=setLoad(e, r[0], person, l.date), reps=parseInt(r[1],10);
         if(isNaN(w)) return;
@@ -5788,6 +5899,17 @@ function personRecords(person){
     });
   });
   return best;
+}
+// An entry logged at levels ranks by the hardest level, then added weight, then reps.
+function levelRecord(best, e, date){
+  const warm=e.warmup||[];
+  e.rows.forEach(function(r, i){
+    if(warm.indexOf(i)>=0) return;
+    const L=Math.max(0, e.levels.indexOf(e.rowLevels[i])), kg=parseFloat(r[0])||0, reps=parseInt(r[1],10)||0;
+    const b=best[e.name], rank=[L, kg, reps];
+    const k=b && b.rank ? rank.findIndex(function(v, j){ return v!==b.rank[j]; }) : -1;
+    if(!b || !b.rank || (k>=0 && rank[k]>b.rank[k])) best[e.name]={kg:kg, reps:reps||null, date:date, level:e.levels[L], rank:rank};
+  });
 }
 function rowPlain(cols, r){
   cols=cols||[];
@@ -5827,7 +5949,7 @@ function coachBrief(person){
       + (ft.source==="hub" && ft.reason ? "\nTarget set by the Home Hub on "+ft.weekOf+": "+ft.reason : "")
     : "_none logged_")+"\n\n";
   const prNames=Object.keys(prs).sort();
-  md+="## Current bests\n"+(prNames.length? prNames.map(n=>"- **"+n+"** - "+prs[n].kg+" kg ("+relTime(prs[n].date)+")").join("\n") : "_none yet_")+"\n\n";
+  md+="## Current bests\n"+(prNames.length? prNames.map(n=>"- **"+n+"** - "+(prs[n].level ? levelText(prs[n].level, prs[n].kg, prs[n].reps) : prs[n].kg+" kg")+" ("+relTime(prs[n].date)+")").join("\n") : "_none yet_")+"\n\n";
   md+="## Recent sessions (latest "+Math.min(8,logs.length)+")\n";
   if(!logs.length) md+="_none logged_\n";
   logs.slice(0,8).forEach(function(l){
@@ -5836,7 +5958,7 @@ function coachBrief(person){
     if(vol) meta.push(vol.toLocaleString()+" kg"); if(l.durationSec) meta.push(fmtDuration(l.durationSec));
     md+="\n### "+l.sessionName+" - "+meta.join(" · ")+"\n";
     (l.entries||[]).forEach(function(e){ var wu=e.warmup||[];
-      md+="- "+e.name+(e.pr?" 🥇":"")+": "+(e.rows||[]).map(function(r,ri){ var s=rowPlain(e.cols||[],r); return wu.indexOf(ri)>=0?s+" (warm-up)":s; }).join(", ")+"\n"; });
+      md+="- "+e.name+(e.pr?" 🥇":"")+": "+(e.rows||[]).map(function(r,ri){ var s=entryRowPlain(e,ri); return wu.indexOf(ri)>=0?s+" (warm-up)":s; }).join(", ")+"\n"; });
     if(l.feedback) md+="- _Note:_ "+l.feedback+"\n";
   });
   return md;
@@ -7083,7 +7205,7 @@ function renderHelp(){
   h+=card('2 &middot; Log a workout',
       p('Tap the <b>Session</b> tab (or <b>Log it →</b> on Home), then choose the session and date. The date auto-picks the right session for that weekday. Because Session is its own tab, you can nip to History mid-workout to check last week\'s numbers and come straight back - what you\'ve typed is still there.')
      +p('Type <b>weight</b> and <b>reps</b> per set - phones pop a <b>number pad</b> for any column that takes a number, including ones like <i>Distance (m)</i> or <i>Min</i>, while columns that need real typing (a <i>Time</i> or <i>Pace</i> such as 7:20, or <i>Notes</i>) keep the full keyboard. Enter the first set\'s weight and the rest auto-fill to match. Tap a set\'s <b>&#10003;</b> when done: it fills in your colour, fills empty reps to the top of the target range, and turns the row gold with a <b>PR</b> badge right away if that weight beats your best. Only the first set to reach the new weight gets the badge, not the later sets at the same weight. Use <b>+ set</b> / <b>- set</b> to change set count.')
-     +p('<b>The grey numbers in the boxes are your target.</b> On a weight x reps lift the empty weight box shows the weight to aim for and the reps box shows the rep range. The rule: when every set last time reached the top of the range, aim one step heavier, otherwise aim for the same weight again. Tick a set with the weight box empty and it fills in the target weight, even if you typed the reps. Tick one with both boxes empty and it also fills in the top rep. Warm-up sets keep the plain labels. A small tag beside the target can say <b>Stalled</b> (three sessions at one weight with no extra reps, worth telling your coach) or <b>Up one step</b> (you earned more weight but the app does not know this machine\'s step yet, so try the smallest increase). When your coach sets a target of its own, the note under the exercise says so with its reason. Switch targets off for yourself in Settings (<b>Progression targets</b>), or for one exercise with the switch under its <b>wrench</b>.')
+     +p('<b>The grey numbers in the boxes are your target.</b> On a weight x reps lift the empty weight box shows the weight to aim for and the reps box shows the rep range. The rule: when every set last time reached the top of the range, aim one step heavier, otherwise aim for the same weight again. Tick a set with the weight box empty and it fills in the target weight, even if you typed the reps. Tick one with both boxes empty and it also fills in the top rep. Warm-up sets keep the plain labels. A small tag beside the target can say <b>Stalled</b> (three sessions at one weight with no extra reps, worth telling your coach) or <b>Up one step</b> (you earned more weight but the app does not know this machine\'s step yet, so try the smallest increase). When your coach sets a target of its own, the note under the exercise says so with its reason. An exercise with <b>levels</b>, such as leg raises, has a <b>Level</b> picker on each set instead of only a weight. Each set starts on the level to aim for, and changing the first set changes the sets below it. The lines above the sets show last time\'s levels and reps and the level to aim for. When every set reaches the top of the range, the next session aims one level up (tag <b>Next level</b>). After the hardest level the tag says <b>Ready for load</b>: add a small weight in the kg box. Its record is the hardest level reached, then the most added weight, then the most reps. Switch targets off for yourself in Settings (<b>Progression targets</b>), or for one exercise with the switch under its <b>wrench</b>.')
      +p('The <b>Last</b> column shows <b>the most recent time that person did that exercise, in any session</b> (as "3d" or "2w" - hover for the date). It follows the <i>movement</i>, not the session, so on a week where a lift appears on more than one day you are always beating your latest number rather than one from a week ago - and it never goes blank just because a session was renamed or rebuilt. When the number came from a different session, a <b>🕑</b> line above the table says which one. An exercise you have never logged shows no date at all. Warm-ups written as a percentage (e.g. "40%x8") show the actual kg for <b>you</b> - worked out from your own last top set for that exercise (and from today\'s weight once you type one), so each person gets their own warm-up numbers.')
      +p('<b>Machine settings</b> (seat height, pins) are <b>shown on the exercise</b> whenever there are any - no tapping needed when you\'re stood at the machine. They are <b>each person\'s own</b>: tap the <b>wrench</b> next to the name to write or change yours - switch person and you see theirs. You can do it <b>mid-session</b>, they\'re kept for next time under that exercise\'s name (so the same machine in two sessions shares them), and only you can change them - your coach can read them but not write them. Instructions and tips come from your coach in the note under the exercise instead. The wrench stays highlighted when you have settings stored.')
      +p('<b>On the Smith machine</b> appears as a tick on anything done with a barbell - bench, squats, shoulder press, deadlift, RDL, hip thrust. It is <b>only a label for your coach</b>: the weight counts the same either way, so your trend and your PRs are unaffected and the lift stays one history rather than splitting in two. It shows on the session in <b>History</b> so you can see which ones were Smith. The tick is each person\'s own, so it stays put when you swap person and back mid-session.')
@@ -7142,7 +7264,7 @@ function renderHelp(){
      +p('If a coach proposes a change to your program - "bench press: 4 sets to 3" - a badge with the number waiting appears beside the program box, the exercise shows the suggestion under it, and the session shows <b>changes waiting</b>. Tap the badge to open <b>Changes waiting</b>: the coach\'s changes (<b>Approve</b>) and changes other people sent to your program (<b>Accept</b>) are in one list. <b>Tick</b> the ones you want, then <b>Apply</b> or <b>Decline</b> them together. Nothing happens until you do. Applying makes the change and syncs it to both phones; <b>Decline</b> turns it down and the coach can see you said no, so it won\'t come back. A proposal to <b>remove</b> an exercise is marked in red - your past logs of it are kept either way, removing it only stops it being prescribed.')
      +p('<b>It also finds you.</b> Open a session that has a change waiting and it asks you there, rather than sitting in this tab unnoticed - decide it on the spot, or tap <b>Later</b> and it stays here, and asks again the next time you open that session. It won\'t ask at all once you\'ve started entering numbers: adding or removing an exercise shuffles the list under a half-filled form, so mid-session it just tells you what\'s waiting and leaves it until you\'ve saved.')
      +p('<b>You don\'t have to go looking.</b> While anything is waiting, the <b>Program</b> tab is outlined, and each session with a change waiting shows a badge in the week table and a <b>ring</b> on its day.')
-     +p('<b>Edit Program</b> lets you add / edit / reorder / remove exercises In a session, <b>drag the handle</b> at the left of an exercise to reorder it. Tap an exercise to open its <b>sheet</b>: the name, <b>-</b> and <b>+</b> for sets, rest and reps, the <b>progression step</b>, a warm-up note, your machine settings, a <b>Superset with the next exercise</b> switch and <b>Remove</b> (tap twice). The up and down arrows in the sheet move it too. <b>More settings</b> holds the columns, <b>Recorded by time</b>, what you are lifting, <b>Garmin records this</b>, your own progression switch and the muscles. Pick a name from the <b>suggestions list</b> to avoid duplicate spellings (start typing to search - it\'s pre-loaded with common exercises even on a brand-new account, plus anything you\'ve already used - or just type a new one). <b>Progression step</b> is the kg added at the top of the rep range for this exercise. Leave it blank and the app uses a <b>Step:</b> line in the session notes, or works it out. For a lift, set the <b>Sets</b>, the <b>Reps</b> range (two boxes - put the same number in both for a fixed count like 5), an optional <b>extra</b> such as "each leg", and a suggested <b>Rest</b> (e.g. 2:30) - the target ("3x8-12 each leg") is built from them, so it always matches the number of rows. Anything that isn\'t weight + reps keeps a free-text target. Then a <b>warm-up</b> (a <b>%</b> is best - it scales to each person\'s own last top set; a fixed weight is the same for both of you), and <b>setup notes</b> (seat height, pins - editable straight from the log form too). Use the <b>Lifting</b> / <b>Running</b> / <b>Timed</b> presets for the column labels, or add a 3rd column. Tick <b>Recorded by time</b> for a hold: it sets the columns to kg + seconds and lets you set the <b>hold target</b>, a <b>grace</b> lead-in (0 by default), whether the stopwatch <b>counts down</b>, and whether <b>stopping fills in the time and ticks the set</b>.')
+     +p('<b>Edit Program</b> lets you add / edit / reorder / remove exercises In a session, <b>drag the handle</b> at the left of an exercise to reorder it. Tap an exercise to open its <b>sheet</b>: the name, <b>-</b> and <b>+</b> for sets, rest and reps, the <b>progression step</b>, a warm-up note, your machine settings, a <b>Superset with the next exercise</b> switch and <b>Remove</b> (tap twice). The up and down arrows in the sheet move it too. <b>More settings</b> holds the columns, <b>Recorded by time</b>, what you are lifting, the <b>Levels</b> (one per line, easiest first, for a bodyweight move that gets harder by changing it), <b>Garmin records this</b>, your own progression switch and the muscles. Pick a name from the <b>suggestions list</b> to avoid duplicate spellings (start typing to search - it\'s pre-loaded with common exercises even on a brand-new account, plus anything you\'ve already used - or just type a new one). <b>Progression step</b> is the kg added at the top of the rep range for this exercise. Leave it blank and the app uses a <b>Step:</b> line in the session notes, or works it out. For a lift, set the <b>Sets</b>, the <b>Reps</b> range (two boxes - put the same number in both for a fixed count like 5), an optional <b>extra</b> such as "each leg", and a suggested <b>Rest</b> (e.g. 2:30) - the target ("3x8-12 each leg") is built from them, so it always matches the number of rows. Anything that isn\'t weight + reps keeps a free-text target. Then a <b>warm-up</b> (a <b>%</b> is best - it scales to each person\'s own last top set; a fixed weight is the same for both of you), and <b>setup notes</b> (seat height, pins - editable straight from the log form too). Use the <b>Lifting</b> / <b>Running</b> / <b>Timed</b> presets for the column labels, or add a 3rd column. Tick <b>Recorded by time</b> for a hold: it sets the columns to kg + seconds and lets you set the <b>hold target</b>, a <b>grace</b> lead-in (0 by default), whether the stopwatch <b>counts down</b>, and whether <b>stopping fills in the time and ticks the set</b>.')
      +p('<b>Add session</b> (under the week table) creates a brand-new workout day. It opens straight away so you can name it and tick its <b>Days</b>. A blank account starts with no sessions at all, so this is the first thing to do there. <b>Days</b> takes any number of weekdays, so Mobility can be on Wednesday and Sunday. Where several sessions share a day, <b>Auto-pick on &lt;day&gt;</b> says which one the calendar opens. Without it the app opens the lift before its cardio, then alternates. <b>For</b> sets who the session is for: <b>Both</b>, or one of you only, and then only that person is offered it on the Session tab. The <b>&#8943;</b> menu renames, shares or deletes the session, <b>Notes</b> holds the warm-up, cool-down, watch workout, treadmill program, recording and cardio switch, and <b>Copy</b> sends it to another person.')
      +p('A session can belong to <b>one person</b>, shown here as <i>&lt;name&gt; only</i> under its name. The run sessions work that way, because the two of you are limited by opposite things and get different prescriptions. An owned session is hidden from the other person\'s <b>Session picker</b> and calendar, so nobody has to pick past a session that isn\'t theirs - but <b>both of you still see and can edit every session here</b>, on this tab. Sessions with no owner, which is all the rest, behave exactly as they always have.')
      +p('Leave a session with <b>no days</b> and it is <b>Optional</b>: it stops being part of the week. The calendar never opens it for you, Home never calls it today\'s session, and it sits under Optional in the week table waiting to be picked. That\'s for the extra you do <i>if you fancy it</i> - a weekend run, a spare mobility session - without it turning into something you\'ve skipped. Because an optional session can be weeks apart, its log opens with a <b>&#128197; Last time</b> card - when you last did it, what you did, and the note you left - so you\'re not trying to remember.')

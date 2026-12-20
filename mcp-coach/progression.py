@@ -71,6 +71,46 @@ def prog_history(entries, low, assist=False):
     return out
 
 
+def level_history(entries, levels, low):
+    """One summary per logged session for an exercise with levels, oldest first: the working
+    level L (an index into `levels`, the most common one, ties to the harder), the reps at it,
+    whether any working row was a miss, and the heaviest added weight w. A row with no level,
+    or one no longer in the list, reads as the first level."""
+    out = []
+    for e in entries:
+        warm = e.get("warmup") or []
+        done = e.get("done")
+        row_levels = e.get("rowLevels") or []
+        rows = [(i, r, levels.index(row_levels[i]) if i < len(row_levels) and row_levels[i] in levels else 0)
+                for i, r in enumerate(e.get("rows") or []) if i not in warm]
+        if not rows:
+            continue
+        L = max(set(x[2] for x in rows), key=lambda v: ([x[2] for x in rows].count(v), v))
+        miss = False
+        reps = []
+        for i, r, at in rows:
+            n = _num(_cell(r, 1))
+            if n is None or n < low or (isinstance(done, list) and i not in done):
+                miss = True
+            if at == L:
+                reps.append(n or 0)
+        w = max([_num(_cell(r, 0)) or 0 for _, r, _ in rows])
+        out.append({"L": L, "n": len(reps), "reps": reps, "miss": miss, "w": w})
+    return out
+
+
+def _level_result(last, levels, sets, rng):
+    """Hold at the working level; with every set at the range top, the next level, or load
+    once the hardest level is done."""
+    due = last["n"] >= sets and not last["miss"] and min(last["reps"]) >= rng["high"]
+    L = last["L"]
+    if not due:
+        return _result("hold", 0, level=levels[L])
+    if L + 1 < len(levels):
+        return _result("progress", 0, level=levels[L + 1], flag="Next level")
+    return _result("zero", 0, level=levels[L], flag="Ready for load")
+
+
 def prog_ladder(weights):
     """The distinct weights a machine has been used at (typed weights within MERGE are one
     setting), and the step between them. The step is the finest gap seen at least twice.
@@ -148,9 +188,10 @@ def _stalled(hist, streak):
     return not any(not new["miss"] and new["total"] > old["total"] for old, new in ((a, b), (b, c)))
 
 
-def _result(status, w=None, target=None, step=None, source=None, streak=0, stalled=False, flag=None, why=None):
+def _result(status, w=None, target=None, step=None, source=None, streak=0, stalled=False, flag=None, why=None,
+            level=None):
     return {"status": status, "w": w, "target": target, "step": step, "source": source,
-            "streak": streak, "stalled": stalled, "flag": flag, "why": why}
+            "streak": streak, "stalled": stalled, "flag": flag, "why": why, "level": level}
 
 
 def _applies(ex):
@@ -172,6 +213,13 @@ def prog_core(entries, ex, ctx):
         return _result("off", why=why)
     rng = parse_range(ex.get("target"))
     assist = ex.get("load") == "assist"
+    levels = ex.get("levels") or []
+    if levels:
+        by_level = level_history(entries, levels, rng["low"])
+        if not by_level:
+            return _result("none", level=levels[0])
+        if by_level[-1]["w"] <= 0:
+            return _level_result(by_level[-1], levels, ex["sets"], rng)
     hist = prog_history(entries, rng["low"], assist)
     if not hist:
         return _result("none")
