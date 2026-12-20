@@ -677,8 +677,8 @@ def _find_run_session(data, person, which=None):
     week. Ownership is the `person` field on the session, which is also what stops the
     other one being offered it in the app.
 
-    A person can own more than one (the term routine gives each of them an easy run and
-    a quality run), so `which` picks between them. It matches, case-insensitively, the
+    A person can own more than one (the routine gives each of them three runs a week), so
+    `which` picks between them. It matches, case-insensitively, the
     session key, its DAY, or any distinctive part of its name - so "easy", "quality",
     "tuesday", "Easy run: Sam" and "easySam" all work. Day is the stable handle: a
     session gets renamed when its content changes shape, and the day usually does not.
@@ -2385,9 +2385,10 @@ def _register(mcp):
         write_run: a write replaces the exercise list outright.
 
         `which` picks between run sessions when a person owns more than one - they each have
-        an easy run and a quality run. It matches the session key, its DAY, or any distinctive
-        part of the name, case-insensitively, so "tuesday", "easy" or "quality" all work. Day
-        is the most stable handle, since a session gets renamed when its content changes shape.
+        three a week. It matches the session key, its DAY, or any distinctive part of the name,
+        case-insensitively, so "tuesday", "easy" or "intervals" all work. Day is the most stable
+        handle, since a session gets renamed when its content changes shape, but a day that also
+        holds another session of theirs (a mobility day) matches both, so use the name there.
         Omit it and the error lists what they own."""
         return json.dumps(get_run(load_data(), person, which), indent=2)
 
@@ -2432,16 +2433,17 @@ def _register(mcp):
         run off a lifting station - if the data says it, prescribe it. Design it properly
         from the evidence rather than nudging last week's numbers.
 
-        `which` says WHICH of their run sessions to write, because they each own two - an
-        easy run and a quality run, on different days. It matches the session key, its DAY, or
-        any distinctive part of the name, case-insensitively ("tuesday", "easy", "quality").
+        `which` says WHICH of their run sessions to write, because they each own three, on
+        different days. It matches the session key, its DAY, or any distinctive part of the
+        name, case-insensitively ("tuesday", "easy", "intervals").
         A session can be on several days; any one of them matches. `day` sets them, as a
         weekday or several separated by commas ("Tuesday, Friday").
         Prefer the day: it survives a rename, and renaming a run session is normal when its
         content changes shape. It is required whenever more than one session belongs to them,
         and the write replaces only that one.
-        The two are prescribed separately and should not be made the same shape: with two runs
-        a week the second one is the EASY one, not a second quality session.
+        Each is prescribed separately and they should not be made the same shape: with three
+        runs a week, one is the hard session and the other two are easy, one of them the long
+        run, so about 80% of the running is easy.
 
         Read FIRST, every time: `run_session(person, which)` (what's there now), `running_form(person)`
         (every logged run, rep by rep off the watch - fade, drift, HR recovery, time in zone),
