@@ -731,6 +731,14 @@ function parseRange(target){
   m=s.match(/(\d+)\s*[-]\s*(\d+)/);
   return m? {low:+m[1],high:+m[2]} : null;
 }
+// The reps to aim for on an exercise with a Reps column, and which column that is. null when there is
+// no such column, or when the target counts time or distance ("6 x 10 s", "6 x 400m").
+function repsGoal(ex){
+  const col=colIndex(ex, /rep/i), target=String(ex.target||"");
+  if(col<0 || isTimed(ex) || /x\s*\d+(\s*-\s*\d+)?\s*(:|(s|secs?|seconds?|m|mins?|minutes?|km|cal)\b)/i.test(target)) return null;
+  const range=parseRange(target);
+  return range && {col, low:range.low, high:range.high};
+}
 // A lifting target as its parts, for the setup dialog: "3x8-12 each leg" ->
 // {min:8, max:12, extra:"each leg"}. null when it doesn't read that way.
 function splitTarget(target){
@@ -1696,7 +1704,7 @@ function wireSingleSelect(box, clearable){
 // "Time (mm:ss)" reads "Time". The column's real name is unchanged everywhere else.
 function colLabel(c){
   if(/weight/i.test(c)) return "kg";
-  const m=/^distance\s*\((.+)\)$/i.exec(c); if(m) return m[1];
+  const m=/^(?:distance|height)\s*\((.+)\)$/i.exec(c); if(m) return m[1];
   return String(c).replace(/\s*\(mm:ss\)$/i,"");
 }
 
@@ -1958,7 +1966,7 @@ function colInputMode(col){
   const c=String(col||"");
   if(/\(s\)/i.test(c)) return "numeric";
   if(/time|pace|note|comment/i.test(c)) return "";
-  if(/kg|weight|dist|km|level|speed|incline|%/i.test(c)) return "decimal";
+  if(/kg|weight|height|dist|km|level|speed|incline|%/i.test(c)) return "decimal";
   if(/rep|hr|bpm|cal|min|sec|watt|rpm|cadence|count|step|round|metre|length/i.test(c)) return "numeric";
   return "";
 }
@@ -1970,12 +1978,13 @@ function colInputAttr(ex, ci){
 // A Last cell longer than "102.5 x 10" is text (a note from the last session) and wraps; a short one stays on one line.
 const PREV_TEXT_CHARS=10;
 function setRowHtml(n,ex,prevCell){
-  const person=state.people[state.activePerson], pt = progTarget(person, ex);
+  const person=state.people[state.activePerson], pt = progTarget(person, ex), goal = repsGoal(ex);
+  const goalPh = goal ? (goal.low<goal.high ? goal.low+"-"+goal.high : String(goal.high)) : "";
   let cells = hasLevels(ex) ? '<td class="lv-cell">'+levelSelectHtml(ex.levels, levelDefault(person, ex))+'</td>' : "";
   ex.cols.forEach((c,ci)=>{
     let attr = colInputAttr(ex, ci);
     const sw = isTimed(ex) && ci===1 ? '<button type="button" class="mini sw" data-sw title="Stopwatch">'+ico("timer")+'</button>' : '';
-    const target = pt ? (ci===0 ? pt.kg : ci===1 ? pt.repsPh : "") : "";
+    const target = (pt ? (ci===0 ? pt.kg : ci===1 ? pt.repsPh : "") : "") || (goal && ci===goal.col ? goalPh : "");
     if(target) attr += ' data-tph="'+esc(target)+'" data-lbl="'+esc(colLabel(c))+'"';
     cells += '<td'+(sw?' class="hold-cell"':'')+'><input data-c="'+ci+'"'+attr+' value="" placeholder="'+esc(target||colLabel(c))+'">'+sw+'</td>';
   });
@@ -2167,10 +2176,8 @@ function wireSetRow(tr, ex, best){
         if(fillReps) repsInput.value=pt.top;
         if(blankKg) weightInput.dispatchEvent(new Event("input", {bubbles:true}));
       }
-      if(isLifting(ex) && repsInput && !repsInput.value.trim()){
-        const range=parseRange(ex.target);
-        if(range) repsInput.value=range.high;
-      }
+      const goal=repsGoal(ex), goalInput=goal && tr.querySelector('[data-c="'+goal.col+'"]');
+      if(goalInput && !goalInput.value.trim()) goalInput.value=goal.high;
       updateSetMedal(tr, ex, best);
       // Any tick restarts it, on any exercise, so it always reads "since the
       // last set you finished" rather than since the first one.
@@ -5917,6 +5924,7 @@ function rowPlain(cols, r){
   for(let i=0;i<n;i++) vals.push(r[i]==null?"":String(r[i]).trim());
   if(isLifting({cols})) return vals[0]+(vals[1]!==""?" x "+vals[1]:"");
   if(isHoldCols(cols) && vals[1]!=="") return holdText(vals);
+  if(/\(cm\)/i.test(cols[0]||"") && /rep/i.test(cols[1]||"") && vals[0]) return vals[0]+" cm"+(vals[1] ? " x "+vals[1] : "");
   const ne=vals.filter(v=>v!==""); return ne.length?ne.join(" / "):"-";
 }
 // Markdown coaching brief for one person: goals + bodyweight + PRs + recent
@@ -7204,8 +7212,8 @@ function renderHelp(){
 
   h+=card('2 &middot; Log a workout',
       p('Tap the <b>Session</b> tab (or <b>Log it →</b> on Home), then choose the session and date. The date auto-picks the right session for that weekday. Because Session is its own tab, you can nip to History mid-workout to check last week\'s numbers and come straight back - what you\'ve typed is still there.')
-     +p('Type <b>weight</b> and <b>reps</b> per set - phones pop a <b>number pad</b> for any column that takes a number, including ones like <i>Distance (m)</i> or <i>Min</i>, while columns that need real typing (a <i>Time</i> or <i>Pace</i> such as 7:20, or <i>Notes</i>) keep the full keyboard. Enter the first set\'s weight and the rest auto-fill to match. Tap a set\'s <b>&#10003;</b> when done: it fills in your colour, fills empty reps to the top of the target range, and turns the row gold with a <b>PR</b> badge right away if that weight beats your best. Only the first set to reach the new weight gets the badge, not the later sets at the same weight. Use <b>+ set</b> / <b>- set</b> to change set count.')
-     +p('<b>The grey numbers in the boxes are your target.</b> On a weight x reps lift the empty weight box shows the weight to aim for and the reps box shows the rep range. The rule: when every set last time reached the top of the range, aim one step heavier, otherwise aim for the same weight again. Tick a set with the weight box empty and it fills in the target weight, even if you typed the reps. Tick one with both boxes empty and it also fills in the top rep. Warm-up sets keep the plain labels. A small tag beside the target can say <b>Stalled</b> (three sessions at one weight with no extra reps, worth telling your coach) or <b>Up one step</b> (you earned more weight but the app does not know this machine\'s step yet, so try the smallest increase). When your coach sets a target of its own, the note under the exercise says so with its reason. An exercise with <b>levels</b>, such as leg raises, has a <b>Level</b> picker on each set instead of only a weight. Each set starts on the level to aim for, and changing the first set changes the sets below it. The lines above the sets show last time\'s levels and reps and the level to aim for. When every set reaches the top of the range, the next session aims one level up (tag <b>Next level</b>). After the hardest level the tag says <b>Ready for load</b>: add a small weight in the kg box. Its record is the hardest level reached, then the most added weight, then the most reps. Switch targets off for yourself in Settings (<b>Progression targets</b>), or for one exercise with the switch under its <b>wrench</b>.')
+     +p('Type <b>weight</b> and <b>reps</b> per set - phones pop a <b>number pad</b> for any column that takes a number, including ones like <i>Distance (m)</i> or <i>Min</i>, while columns that need real typing (a <i>Time</i> or <i>Pace</i> such as 7:20, or <i>Notes</i>) keep the full keyboard. Enter the first set\'s weight and the rest auto-fill to match. Tap a set\'s <b>&#10003;</b> when done: it fills in your colour, fills empty reps with the target (the top of a range) on any exercise with a <b>Reps</b> column, and turns the row gold with a <b>PR</b> badge right away if that weight beats your best. Only the first set to reach the new weight gets the badge, not the later sets at the same weight. Use <b>+ set</b> / <b>- set</b> to change set count.')
+     +p('<b>The grey numbers in the boxes are your target.</b> On a weight x reps lift the empty weight box shows the weight to aim for and the reps box shows the rep range. Any other exercise with a <b>Reps</b> column, such as a jump, shows the reps to aim for. The rule: when every set last time reached the top of the range, aim one step heavier, otherwise aim for the same weight again. Tick a set with the weight box empty and it fills in the target weight, even if you typed the reps. Tick one with both boxes empty and it also fills in the top rep. Warm-up sets keep the plain labels. A small tag beside the target can say <b>Stalled</b> (three sessions at one weight with no extra reps, worth telling your coach) or <b>Up one step</b> (you earned more weight but the app does not know this machine\'s step yet, so try the smallest increase). When your coach sets a target of its own, the note under the exercise says so with its reason. An exercise with <b>levels</b>, such as leg raises, has a <b>Level</b> picker on each set instead of only a weight. Each set starts on the level to aim for, and changing the first set changes the sets below it. The lines above the sets show last time\'s levels and reps and the level to aim for. When every set reaches the top of the range, the next session aims one level up (tag <b>Next level</b>). After the hardest level the tag says <b>Ready for load</b>: add a small weight in the kg box. Its record is the hardest level reached, then the most added weight, then the most reps. Switch targets off for yourself in Settings (<b>Progression targets</b>), or for one exercise with the switch under its <b>wrench</b>.')
      +p('The <b>Last</b> column shows <b>the most recent time that person did that exercise, in any session</b> (as "3d" or "2w" - hover for the date). It follows the <i>movement</i>, not the session, so on a week where a lift appears on more than one day you are always beating your latest number rather than one from a week ago - and it never goes blank just because a session was renamed or rebuilt. When the number came from a different session, a <b>🕑</b> line above the table says which one. An exercise you have never logged shows no date at all. Warm-ups written as a percentage (e.g. "40%x8") show the actual kg for <b>you</b> - worked out from your own last top set for that exercise (and from today\'s weight once you type one), so each person gets their own warm-up numbers.')
      +p('<b>Machine settings</b> (seat height, pins) are <b>shown on the exercise</b> whenever there are any - no tapping needed when you\'re stood at the machine. They are <b>each person\'s own</b>: tap the <b>wrench</b> next to the name to write or change yours - switch person and you see theirs. You can do it <b>mid-session</b>, they\'re kept for next time under that exercise\'s name (so the same machine in two sessions shares them), and only you can change them - your coach can read them but not write them. Instructions and tips come from your coach in the note under the exercise instead. The wrench stays highlighted when you have settings stored.')
      +p('<b>On the Smith machine</b> appears as a tick on anything done with a barbell - bench, squats, shoulder press, deadlift, RDL, hip thrust. It is <b>only a label for your coach</b>: the weight counts the same either way, so your trend and your PRs are unaffected and the lift stays one history rather than splitting in two. It shows on the session in <b>History</b> so you can see which ones were Smith. The tick is each person\'s own, so it stays put when you swap person and back mid-session.')

@@ -32,7 +32,8 @@ const FUNCTIONS = ["isLoadCol", "isLifting", "isTimed", "isRunning", "workRows",
   "setLoad", "logVolume", "newLogIndex", "indexLog", "logIndex", "prevBestLookup", "entryPr", "findPrs",
   "prChanges", "applyPrChanges", "recheckPrs", "isSetRow", "setIndexList", "editedEntry", "applyLogEdit",
   "commitLogEdit", "editToast", "loadUndo", "saveUndo", "logById", "snapLog", "undoSteps", "newestUndo", "pushUndo",
-  "popUndo", "restoreSnap", "undoDrifted", "undoStep"];
+  "popUndo", "restoreSnap", "undoDrifted", "undoStep", "parseRange", "repsGoal", "rowPlain", "isHoldCols", "holdText", "fmtHold", "colLabel",
+  "colInputMode"];
 const CONSTS = ["clone", "byDateThenId", "sameJson", "trimRow", "numSort", "shortDate", "UNDO_KEY"];
 
 // The app's own functions, bound to `state` and to the given stand-ins for the page.
@@ -382,6 +383,27 @@ add("undo: it notices when a session has changed since the edit", (A, t) => {
   t.eq(api.undoDrifted(s), false);
   state.logs[1].entries[0].rows = [["99", "1"]];
   t.eq(api.undoDrifted(s), true);
+});
+add("reps goal: any Reps column has one, unless the target counts time or distance", (api, t) => {
+  const A = api(mkState([]));
+  const goal = (cols, target, extra) => A.repsGoal(Object.assign({ cols, target }, extra || {}));
+  t.eq(goal(["Reps", "Notes"], "2x10"), { col: 0, low: 10, high: 10 });
+  t.eq(goal(["Height (cm)", "Reps"], "2x3, step down"), { col: 1, low: 3, high: 3 });
+  t.eq(goal(["Weight (kg)", "Reps"], "3x8-12 each leg"), { col: 1, low: 8, high: 12 });
+  t.eq(goal(["Weight (kg)", "Reps"], "1x3 slow, about 5 s down"), { col: 1, low: 3, high: 3 });
+  ["6 x 10 s all out", "6 x 400m", "8 x 1:00 easy", "3x20-30 sec", "as many as you can"].forEach(target =>
+    t.eq(goal(["Reps", "Notes"], target), null));
+  t.eq(goal(["Rounds", "Notes"], "3 x 8 reps of 3s"), null);
+  t.eq(goal(["Weight (kg)", "Time (s)"], "2x30", { timed: {} }), null);
+});
+add("a height or distance in cm reads with its unit and takes the number pad", (api, t) => {
+  const A = api(mkState([]));
+  t.eq(A.rowPlain(["Height (cm)", "Reps"], ["50", "3"]), "50 cm x 3");
+  t.eq(A.rowPlain(["Distance (cm)", "Reps"], ["180", ""]), "180 cm");
+  t.eq(A.rowPlain(["Distance (cm)", "Reps"], ["", "2"]), "2");
+  t.eq(A.rowPlain(["cm", "Notes"], ["12", "tight"]), "12 / tight");
+  t.eq(["Height (cm)", "Distance (cm)"].map(A.colLabel), ["cm", "cm"]);
+  t.eq(A.colInputMode("Height (cm)"), "decimal");
 });
 add("undo: a note step puts the note back and leaves the sets and volume alone", (A, t) => {
   const state = single(lift("Bench press", [[60, 8]])), api = A(state), log = state.logs[0];
